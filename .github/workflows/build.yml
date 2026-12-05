@@ -117,6 +117,8 @@ jobs:
         run: |
           mkdir release
           find dist -type f -exec mv -t release {} +
+          # GitHub turns spaces in file names into dots; do it first so SHA256SUMS.txt matches.
+          for f in release/*; do mv "$f" "${f// /.}" 2>/dev/null || true; done
           cd release && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
       - name: Release notes from CHANGELOG.md
         run: |
