@@ -8,7 +8,7 @@ It has the same look and workflow as Frameloft, so the two can later be joined: 
 
 ## What it does
 
-- **Album layout like Lightroom's Print module.** Landscape (3:2, 4:3, 16:9), portrait (2:3, 3:4) or square pages, shown as **book spreads** or **single pages**. 18 page layouts: cover with title, title page, full bleed, one to six photos, photo + caption, and **photo + story** (story beside or below the photo).
+- **Album layout.** Landscape (3:2, 4:3, 16:9), portrait (2:3, 3:4) or square pages, shown as **book spreads** or **single pages**. 18 page layouts: cover with title, title page, full bleed, one to six photos, photo + caption, and **photo + story** (story beside or below the photo).
 - **Edit each page.** Drag photos onto frames (or select a frame and click a photo), pan and zoom inside a frame, fill or fit, change layout at any time and keep your photos. Page colour, margins and spacing.
 - **Text.** Headings, subtitles, captions and stories, with five font styles, size, colour, alignment, bold and italic.
 - **Camera info.** A small line on the photo with lens, focal length, aperture, shutter speed and ISO (optionally camera model). Location is never read or shown.
