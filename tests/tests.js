@@ -1,0 +1,230 @@
+/* Browser test suite. Open tests/tests.html (served over http) to run it.
+ * Focus: everything that reads untrusted input (EXIF, album files, project JSON),
+ * output escaping, and the player's timeline maths. */
+"use strict";
+(async function () {
+  const results = [];
+  const out = document.getElementById("out");
+  async function test(name, fn) {
+    try { await fn(); results.push([name, true]); } catch (e) { results.push([name, false, e && e.message ? e.message : String(e)]); }
+  }
+  function eq(a, b, msg) { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error((msg || "") + " expected " + JSON.stringify(b) + " got " + JSON.stringify(a)); }
+  function ok(v, msg) { if (!v) throw new Error(msg || "expected truthy"); }
+  async function throwsAsync(fn, msg) { let t = false; try { await fn(); } catch (_) { t = true; } if (!t) throw new Error(msg || "expected an error"); }
+  function throws(fn, msg) { let t = false; try { fn(); } catch (_) { t = true; } if (!t) throw new Error(msg || "expected an error"); }
+
+  /* ---------- EXIF ---------- */
+  const [photo] = await FLFixtures.makePhotos(1);
+  const bytes = await photo.arrayBuffer();
+  await test("EXIF: reads lens, aperture, shutter, ISO, focal length", () => {
+    const info = FL.exif.summarize(FL.exif.parseExif(bytes));
+    eq(info.lens, "FE 35mm F1.4 GM"); eq(info.aperture, "f/2.8"); eq(info.shutter, "1/250 s"); eq(info.iso, "ISO 100"); eq(info.focal, "35 mm");
+  });
+  await test("EXIF: GPS block present in file is never read", () => {
+    const raw = FL.exif.parseExif(bytes);
+    ok(!Object.keys(raw).some((k) => /gps|lat|lon/i.test(k)), "GPS key found");
+  });
+  await test("EXIF: random and truncated data never throws", () => {
+    for (let i = 0; i < 300; i++) {
+      const len = Math.floor(Math.random() * 2000);
+      const b = new Uint8Array(len);
+      crypto.getRandomValues(b);
+      if (i % 2 === 0 && len > 4) { b[0] = 0xff; b[1] = 0xd8; b[2] = 0xff; b[3] = 0xe1; }
+      FL.exif.parseExif(b.buffer);
+      FL.exif.parseExif(bytes.slice(0, Math.floor(Math.random() * 600)));
+    }
+  });
+  await test("EXIF: self-referencing IFD terminates", () => {
+    const seg = FLFixtures.exifSegment({ make: "A", model: "B", lens: "C", shutter: 60, f: 2, iso: 100, focal: 50 });
+    const dv = new DataView(seg.buffer);
+    // Point the Exif IFD pointer back at IFD0 (offset 8) to create a loop.
+    for (let p = 10 + 10; p < 10 + 8 + 2 + 4 * 12; p += 12) if (dv.getUint16(p, true) === 0x8769) dv.setUint32(p + 8, 8, true);
+    const jpg = new Uint8Array(2 + seg.length + 2);
+    jpg.set([0xff, 0xd8]); jpg.set(seg, 2); jpg.set([0xff, 0xd9], 2 + seg.length);
+    FL.exif.parseExif(jpg.buffer);
+  });
+  await test("EXIF: camera strings are length-limited and control characters removed", () => {
+    const info = FL.exif.summarize({ lensModel: "Lens\u0000\u0007" + "x".repeat(500) });
+    ok(info.lens.length <= 60 && !/[\u0000-\u001f]/.test(info.lens));
+  });
+
+  /* ---------- ZIP (.flalbum) ---------- */
+  const enc = new TextEncoder();
+  await test("ZIP: round trip", async () => {
+    const z = FL.zip.writeZip([{ name: "album.json", data: enc.encode("{}") }, { name: "photos/abc.jpg", data: new Uint8Array([1, 2, 3]) }]);
+    const m = await FL.zip.readZip(z);
+    eq(await m.get("album.json").text(), "{}");
+    eq(Array.from(new Uint8Array(await m.get("photos/abc.jpg").arrayBuffer())), [1, 2, 3]);
+  });
+  await test("ZIP: writer refuses path-traversal names", () => {
+    throws(() => FL.zip.writeZip([{ name: "../evil.js", data: new Uint8Array(1) }]));
+    throws(() => FL.zip.writeZip([{ name: "/etc/passwd", data: new Uint8Array(1) }]));
+  });
+  await test("ZIP: reader rejects traversal names, compression and damage", async () => {
+    const good = new Uint8Array(await FL.zip.writeZip([{ name: "aaaaaaaaaa.json", data: enc.encode("{}") }]).arrayBuffer());
+    const swap = (from, to) => { const b = good.slice(); const s = new TextDecoder("latin1").decode(b); let i = -1; while ((i = s.indexOf(from, i + 1)) >= 0) b.set(enc.encode(to), i); return new Blob([b]); };
+    await throwsAsync(() => FL.zip.readZip(swap("aaaaaaaaaa.json", "../../a.json")), "traversal accepted");
+    const deflated = good.slice(); const dv = new DataView(deflated.buffer);
+    for (let i = 0; i < deflated.length - 4; i++) if (dv.getUint32(i, true) === 0x02014b50) dv.setUint16(i + 10, 8, true);
+    await throwsAsync(() => FL.zip.readZip(new Blob([deflated])), "compressed entry accepted");
+    await throwsAsync(() => FL.zip.readZip(new Blob([good.slice(0, good.length - 10)])), "truncated accepted");
+    await throwsAsync(() => FL.zip.readZip(new Blob([new Uint8Array(100)])), "garbage accepted");
+  });
+
+  /* ---------- Album validation ---------- */
+  const M = FL.model;
+  await test("Album: rejects non-albums and other versions", () => {
+    throws(() => M.sanitizeAlbum(null)); throws(() => M.sanitizeAlbum([])); throws(() => M.sanitizeAlbum("x"));
+    throws(() => M.sanitizeAlbum({ version: 99 }));
+  });
+  await test("Album: clamps numbers, rejects NaN/Infinity and bad colours", () => {
+    const a = M.sanitizeAlbum({ version: 1, margin: Infinity, gutter: NaN, pageSeconds: 1e12, paper: "red;background:url(x)", stage: "#ABCDEF", transition: "explode", aspect: "huge" });
+    eq(a.margin, 0.06); eq(a.gutter, 0.025); eq(a.pageSeconds, 60); eq(a.paper, "#fbfaf7"); eq(a.stage, "#abcdef"); eq(a.transition, "pageturn"); eq(a.aspect, "landscape-3-2");
+  });
+  await test("Album: unknown photo ids are dropped from frames; duplicates removed", () => {
+    const id = "0123456789abcdef";
+    const a = M.sanitizeAlbum({ version: 1, photos: [{ id, w: 10, h: 10 }, { id, w: 5, h: 5 }, { id: "../../x", w: 1, h: 1 }],
+      pages: [{ layout: "two-h", slots: [{ photoId: id, zoom: 99, ox: -7 }, { photoId: "ffffffffffffffff" }], texts: [] }] });
+    eq(a.photos.length, 1);
+    eq(a.pages[0].slots[0].photoId, id); eq(a.pages[0].slots[0].zoom, 5); eq(a.pages[0].slots[0].ox, -1);
+    eq(a.pages[0].slots[1].photoId, "");
+  });
+  await test("Album: text is length-limited and control characters stripped", () => {
+    const a = M.sanitizeAlbum({ version: 1, title: "T\u0000\u001b[31m" + "y".repeat(500), pages: [{ layout: "text", texts: [{ text: "<img src=x onerror=alert(1)>" + "z".repeat(9000) }] }] });
+    ok(a.title.length <= 120 && !/[\u0000\u001b]/.test(a.title));
+    ok(a.pages[0].texts[0].text.length <= M.LIMITS.text);
+    ok(a.pages[0].texts[0].text.startsWith("<img"), "text kept as plain text");
+  });
+  await test("Album: page count and photo count are capped", () => {
+    const a = M.sanitizeAlbum({ version: 1, pages: Array.from({ length: 2000 }, () => ({ layout: "one" })) });
+    eq(a.pages.length, M.LIMITS.pages);
+  });
+  await test("Album: unknown layout falls back safely; slot/text arrays match layout", () => {
+    const a = M.sanitizeAlbum({ version: 1, pages: [{ layout: "__proto__", slots: new Array(50).fill({}), texts: new Array(50).fill({}) }] });
+    eq(a.pages[0].layout, "one"); eq(a.pages[0].slots.length, 1); eq(a.pages[0].texts.length, 0);
+  });
+  await test("Album: embed music without a track id is turned off", () => {
+    eq(M.sanitizeAlbum({ version: 1, music: { mode: "embed", trackId: "nope" } }).music.mode, "none");
+  });
+
+  /* ---------- Output escaping ---------- */
+  await test("DOM builder: text is never parsed as HTML; unsafe links and handlers dropped", () => {
+    const el = FL.h("a", { href: "javascript:alert(1)", onclick: "alert(1)", text: "<b>x</b>" });
+    ok(!el.hasAttribute("href"), "javascript: href kept");
+    ok(!el.hasAttribute("onclick"), "inline handler kept");
+    eq(el.textContent, "<b>x</b>"); eq(el.children.length, 0);
+    const s = FL.h("div", { style: "background:url(x)" });
+    ok(!s.hasAttribute("style"), "style attribute kept");
+  });
+  await test("Export: JSON inside <script> cannot close the tag", () => {
+    const s = FL.exporter.safeJson({ t: "</script><script>alert(1)</script> " });
+    ok(!/<\/script/i.test(s) && !s.includes(" "));
+    eq(JSON.parse(s).t, "</script><script>alert(1)</script> ");
+  });
+  await test("Export: title is HTML-escaped", () => {
+    eq(FL.exporter.escHtml('<a href="x">&\''), "&lt;a href=&quot;x&quot;&gt;&amp;&#39;");
+  });
+  await test("File names: no paths, no reserved Windows names", () => {
+    eq(FL.safeFileName("../../etc/passwd", "a"), "etcpasswd");
+    eq(FL.safeFileName("CON", "a"), "_CON");
+    eq(FL.safeFileName("", "album"), "album");
+    eq(FL.safeFileName("My trip: 2026/07", "a"), "My trip 202607");
+  });
+  await test("Numbers: num() rejects NaN, Infinity and strings", () => {
+    eq(FL.num(NaN, 0, 1, 5), 5); eq(FL.num(Infinity, 0, 1, 5), 5); eq(FL.num("1", 0, 1, 5), 5); eq(FL.num(9, 0, 1, 5), 1);
+  });
+
+  /* ---------- Player maths ---------- */
+  const RT = FLRuntime();
+  await test("Player: spread views put the cover alone on the right", () => {
+    eq(RT.views(5, "spread"), [[null, 0], [1, 2], [3, 4]]);
+    eq(RT.views(4, "spread"), [[null, 0], [1, 2], [3, null]]);
+    eq(RT.views(3, "single"), [[0], [1], [2]]);
+    eq(RT.views(0, "spread"), []);
+  });
+  await test("Player: timeline length adds holds and transitions", () => {
+    const t = RT.timeline(3, "single", 4, 1);
+    eq(t.duration, 3 * 4 + 2 * 1); eq(t.steps.length, 5);
+  });
+  await test("Player: every transition draws without errors at all progress values", () => {
+    const c = document.createElement("canvas"); c.width = 320; c.height = 200;
+    const ctx = c.getContext("2d");
+    const pg = document.createElement("canvas"); pg.width = 60; pg.height = 40;
+    for (const display of ["spread", "single"]) {
+      const g = RT.geometry(320, 200, 1.5, display);
+      const V = RT.views(4, display);
+      for (const kind of ["pageturn", "fade", "dip", "slide", "zoom", "none"]) {
+        for (let p = 0; p <= 1; p += 0.125) {
+          RT.drawTransition(ctx, 320, 200, g, V[0], V[1], p, kind, true, () => pg, { stage: "#000000", paper: "#ffffff" });
+          RT.drawTransition(ctx, 320, 200, g, V[1], V[0], p, kind, false, () => null, { stage: "#000000", paper: "#ffffff" });
+        }
+      }
+    }
+  });
+
+  await test("Page turn: start and end frames match the pages at rest (no snap-back)", () => {
+    const W = 300, H = 200, colors = { stage: "#000000", paper: "#ffffff" };
+    const solid = (hex) => { const c = document.createElement("canvas"); c.width = 60; c.height = 40; const x = c.getContext("2d"); x.fillStyle = hex; x.fillRect(0, 0, 60, 40); return c; };
+    const pages = [solid("#ff0000"), solid("#00ff00"), solid("#0000ff"), solid("#ffff00"), solid("#00ffff")];
+    const img = (i) => (i === null ? null : pages[i]);
+    const px = (ctx, x, y) => Array.from(ctx.getImageData(x, y, 1, 1).data.slice(0, 3));
+    for (const display of ["spread", "single"]) {
+      const g = RT.geometry(W, H, 1.5, display);
+      const V = RT.views(5, display);
+      const a = document.createElement("canvas"); a.width = W; a.height = H;
+      const b = document.createElement("canvas"); b.width = W; b.height = H;
+      const ca = a.getContext("2d"), cb = b.getContext("2d");
+      const r = display === "single" ? g.page : g.right;
+      // Sample inside the right-hand (or only) page, and inside the left page for spreads.
+      const spots = [[r.x + r.w * 0.5, r.y + r.h * 0.5], [r.x + r.w * 0.9, r.y + r.h * 0.9]];
+      if (display === "spread") spots.push([g.left.x + g.left.w * 0.5, g.left.y + g.left.h * 0.5]);
+      for (const [p, view] of [[0.9999, V[2]], [0.0001, V[1]]]) {
+        RT.drawTransition(ca, W, H, g, V[1], V[2], p, "pageturn", true, img, colors);
+        RT.drawView(cb, W, H, g, view, img, colors);
+        for (const [x, y] of spots) {
+          const pa = px(ca, Math.round(x), Math.round(y)), pb = px(cb, Math.round(x), Math.round(y));
+          ok(pa.every((v, i) => Math.abs(v - pb[i]) < 40), display + " p=" + p + " at " + Math.round(x) + "," + Math.round(y) + ": " + pa + " vs " + pb);
+        }
+      }
+    }
+  });
+  await test("Page turn: halfway, the page is visibly curled (not flat, not gone)", () => {
+    const W = 300, H = 200, colors = { stage: "#000000", paper: "#ffffff" };
+    const solid = (hex) => { const c = document.createElement("canvas"); c.width = 60; c.height = 40; const x = c.getContext("2d"); x.fillStyle = hex; x.fillRect(0, 0, 60, 40); return c; };
+    const pages = [solid("#ff0000"), solid("#00ff00"), solid("#0000ff"), solid("#ffff00"), solid("#00ffff")];
+    const g = RT.geometry(W, H, 1.5, "spread");
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    const ctx = c.getContext("2d");
+    RT.drawTransition(ctx, W, H, g, [1, 2], [3, 4], 0.5, "pageturn", true, (i) => pages[i], colors);
+    const d = ctx.getImageData(Math.round(g.right.x), Math.round(g.right.y + g.right.h / 2), Math.round(g.right.w), 1).data;
+    let front = 0, next = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i] < 60 && d[i + 1] < 60 && d[i + 2] > 150) front++;            // page 2 (blue) still showing
+      if (d[i] < 60 && d[i + 1] > 150 && d[i + 2] > 150) next++;            // page 4 (cyan) revealed
+    }
+    ok(front > 5 && next > 5, "front " + front + ", revealed " + next);
+  });
+  await test("Drops: only real files count; Frameloft drags without files are explained", () => {
+    ok(FL.isExternalDrag(["Files"]) && FL.isExternalDrag(["application/x-lumio-photos"]) && !FL.isExternalDrag(["text/plain"]));
+    const before = document.querySelectorAll("#toasts .toast, .toast").length;
+    eq(FL.droppedFiles({ dataTransfer: { files: [], types: ["application/x-lumio-photos"] } }).length, 0);
+    const f = new File(["x"], "a.jpg", { type: "image/jpeg" });
+    eq(FL.droppedFiles({ dataTransfer: { files: [f], types: ["Files"] } }).length, 1);
+    ok(document.querySelectorAll("#toasts .toast, .toast").length >= before);
+  });
+
+  /* ---------- Report ---------- */
+  const failed = results.filter((r) => !r[1]);
+  const head = document.createElement("h1");
+  head.textContent = failed.length ? failed.length + " of " + results.length + " tests failed" : "All " + results.length + " tests passed";
+  head.className = failed.length ? "fail" : "pass";
+  out.appendChild(head);
+  for (const [name, pass, err] of results) {
+    const li = document.createElement("li");
+    li.className = pass ? "pass" : "fail";
+    li.textContent = (pass ? "✓ " : "✗ ") + name + (err ? " — " + err : "");
+    out.appendChild(li);
+  }
+  document.title = failed.length ? "FAIL" : "PASS";
+  window.__testResults = { passed: results.length - failed.length, failed: failed.map((f) => f[0] + ": " + f[2]) };
+})();

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- Strict policy: only this app's own files run; nothing is loaded from the internet. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob: data:; connect-src 'self' blob: data: ipc: http://ipc.localhost; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#16171a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Albums">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-64.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <title>Frameloft Digital Albums</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <main id="library" class="library" hidden></main>
+  <div id="workspace" class="shell" hidden>
+    <header id="toolbar" class="toolbar"></header>
+    <div class="body">
+      <aside id="sidebar" class="sidebar" aria-label="Pages"></aside>
+      <div class="center">
+        <section id="editor" class="editor" aria-label="Page editor"></section>
+        <section id="filmstrip" class="filmstrip" aria-label="Photos in this album"></section>
+      </div>
+      <aside id="inspector" class="panel" aria-label="Settings"></aside>
+    </div>
+    <footer id="statusbar" class="statusbar"></footer>
+  </div>
+  <div id="toasts" role="status" aria-live="polite"></div>
+  <noscript>Frameloft Digital Albums needs JavaScript turned on.</noscript>
+
+  <script src="js/util.js"></script>
+  <script src="js/exif.js"></script>
+  <script src="js/zip.js"></script>
+  <script src="js/model.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/photos.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/runtime.js"></script>
+  <script src="js/editor.js"></script>
+  <script src="js/sidebar.js"></script>
+  <script src="js/inspector.js"></script>
+  <script src="js/music.js"></script>
+  <script src="js/export.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/pwa.js"></script>
+</body>
+</html>
