@@ -1,0 +1,30 @@
+# Changelog
+
+## 1.1.0 — 2026-12-05
+
+- **Real page curl.** The page turn has been rebuilt: the bottom corner lifts first, the paper rolls diagonally over itself with shading and a highlight, shows its back (the next page) as it turns, casts a soft shadow and settles flat on the left. Forward, backward, cover and single-page turns all use it, in Present mode, video and interactive exports.
+- **Add many photos at once in the desktop app.** The Mac/Windows/Linux apps now use the system's own Open dialog, so you can select many photos (⌘A / Ctrl+A or Shift-click). Only the files you pick can be read.
+- **Drop many photos onto a page** and they fill that page's empty frames in order.
+- **Frameloft drag and drop.** Photos dragged as files (from Finder, Explorer, Files, or Frameloft once it hands over files) are accepted anywhere: the photo strip, a frame or the page. If an older Frameloft drags photos without files, a message explains what to do. See `docs/FRAMELOFT_INTEGRATION.md`.
+- **New icon, matching Frameloft.** The open book now sits inside Frameloft's brackets, with the LA monogram on the page and Frameloft's colours. iPhone and iPad get an edge-to-edge version, because iOS rounds the corners itself.
+- **Installers built by GitHub** for macOS (one `.dmg` for Apple silicon and Intel), Windows (`.exe` and `.msi`) and Linux (`.deb` and `.rpm`), with checksums. Each build is security-audited first; actions are pinned to exact commits.
+- Three new tests (26 in all), including one that would have caught the page snapping back at the end of a turn.
+
+
+## 1.0.0 — 2026-12-05
+
+First release.
+
+- Album editor in the Frameloft style: page list, page/spread editor, photo strip, Album/Page/Photo/Text/Music panels.
+- Page shapes: landscape 3:2, 4:3, 16:9; portrait 2:3, 3:4; square. Book spreads or single pages.
+- 18 layouts, including photo + story, captions, cover and title pages. Auto-layout for unplaced photos.
+- Headings, captions and stories with font, size, colour, alignment, bold and italic.
+- Camera info line (lens, focal length, aperture, shutter, ISO, optional camera). GPS never read.
+- Basic edits: exposure, contrast, saturation, warmth, vignette, black & white, rotate, flip.
+- Transitions: 3D book page turn, fade, fade through black, slide, zoom, cut; per-page override.
+- Music: embed a track (volume, fades, repeat) or use your own music player; copyright notice with web/commercial confirmation.
+- Present mode with keyboard, swipe and full screen.
+- Exports: MP4/MOV/WebM video with music, interactive HTML album, website embed code, print/PDF, page images (ZIP), `.flalbum` album file.
+- Undo/redo, auto-save, album library, light/dark theme.
+- macOS/Windows, Linux and iOS shells (Tauri 2) with least-privilege permissions.
+- Security design and 23 automated tests (see SECURITY.md).

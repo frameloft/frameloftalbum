@@ -1,0 +1,6 @@
+body { font: 14px -apple-system, system-ui, sans-serif; background: #16171a; color: #e8e9eb; padding: 20px 30px; }
+ul { list-style: none; padding: 0; }
+li { padding: 3px 0; }
+.pass { color: #46a758; }
+.fail { color: #e5484d; }
+h1 { font-size: 20px; }

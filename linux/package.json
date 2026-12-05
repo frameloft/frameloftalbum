@@ -1,0 +1,15 @@
+{
+  "name": "frameloft-digital-albums-linux",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Build scripts for Frameloft Digital Albums (Linux). The app itself has no npm dependencies.",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "icons": "tauri icon ../app/icons/icon-1024.png"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.12.6"
+  }
+}

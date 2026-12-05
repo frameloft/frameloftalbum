@@ -1,0 +1,14 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "default",
+  "description": "Least privilege: a native Save dialog writing only the file chosen in it; on desktop also the native Open dialog, reading only the files picked in it; full screen for Present mode. Nothing else.",
+  "windows": ["main"],
+  "platforms": ["iOS"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-set-fullscreen",
+    "core:window:allow-is-fullscreen",
+    "dialog:allow-save",
+    "fs:allow-write-file"
+  ]
+}
