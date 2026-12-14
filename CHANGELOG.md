@@ -7,6 +7,7 @@
 - **All projects button** in the toolbar, next to Add photos (the Frameloft badge still works too).
 - **File menu** in the desktop app: New Album, New Project, Open Album File, Open Recent (the last 10 albums, with Clear Menu), All Projects, Save, Save As and Export. Save writes back to the album file it was opened from or last saved to; Save As always asks.
 - Fixed: pressing Enter in a name box could reopen the dialog straight away.
+- Security: updated `serde_json` to 1.0.157 (RUSTSEC-2026-0649) and `serde` to 1.0.230 (1.0.229 was withdrawn). Found by the release's own security check.
 - Six new tests (32 in all).
 
 ## 1.1.0 — 2026-12-05
