@@ -213,6 +213,70 @@
     ok(document.querySelectorAll("#toasts .toast, .toast").length >= before);
   });
 
+  /* ---------- Projects, recent albums and the File menu ---------- */
+  const P1 = "0123456789abcdef", P2 = "fedcba9876543210", A1 = "00000000000000a1", A2 = "00000000000000a2", A3 = "00000000000000a3";
+  await test("Projects: albums are grouped by project; unknown projects count as none", () => {
+    const g = FL.library.groupAlbums([{ id: A1, project: P1 }, { id: A2, project: "" }, { id: A3, project: P2 }], [{ id: P1, name: "Trips" }]);
+    eq(g.by.get(P1).map((a) => a.id), [A1]);
+    eq(g.none.map((a) => a.id), [A2, A3]);
+  });
+  await test("Projects: only known views can be shown", () => {
+    const ps = [{ id: P1 }];
+    eq(FL.library.cleanView("recent", ps), "recent");
+    eq(FL.library.cleanView(P1, ps), P1);
+    eq(FL.library.cleanView(P2, ps), "all");
+    eq(FL.library.cleanView("__proto__", ps), "all");
+    eq(FL.library.cleanView(null, ps), "all");
+  });
+  await test("Recent: newest first, no duplicates, at most 10, only real ids", () => {
+    eq(FL.library.pushRecent([A1, A2], A2), [A2, A1]);
+    eq(FL.library.pushRecent([A1, "../x", 5], A3), [A3, A1]);
+    let list = [];
+    for (let i = 0; i < 15; i++) list = FL.library.pushRecent(list, i.toString(16).padStart(16, "0"));
+    eq(list.length, 10);
+    eq(list[0], "000000000000000e");
+  });
+  await test("File menu: Save, Save As and Export need an open album; recent names are plain, short text", () => {
+    const flat = (items) => items.flatMap((i) => (i.sub ? flat(i.items) : [i]));
+    const ids = (items) => flat(items).filter((i) => i.id).map((i) => i.id);
+    const closed = FL.menu.fileItems(false, []);
+    for (const id of ["new-album", "new-project", "open", "library", "save", "save-as", "export"]) ok(ids(closed).includes(id), id);
+    ok(flat(closed).filter((i) => ["save", "save-as", "export"].includes(i.id)).every((i) => i.enabled === false));
+    ok(flat(FL.menu.fileItems(true, [])).filter((i) => ["save", "save-as", "export"].includes(i.id)).every((i) => i.enabled !== false));
+    const rec = flat(FL.menu.fileItems(true, [{ id: A1, title: "Trip\u0007 " + "x".repeat(200) }])).find((i) => i.id === "recent");
+    eq(rec.arg, A1);
+    ok(rec.text.length <= 60 && !/\u0007/.test(rec.text));
+  });
+  await test("Projects: Enter in the name box confirms once (it used to reopen the dialog)", async () => {
+    const asked = FL.library.askName("New project", "Project name", "", "Create project");
+    const input = document.querySelector(".backdrop input");
+    input.value = "  Weddings  ";
+    const ev = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    input.dispatchEvent(ev);
+    eq(await asked, "Weddings");
+    ok(ev.defaultPrevented, "Enter must not also press the button that gets focus back");
+    eq(document.querySelectorAll(".backdrop").length, 0);
+  });
+  await test("Store: deleting a project keeps its albums (moved to no project)", async () => {
+    const p = await FL.store.saveProject({ name: "  Test project " + "x".repeat(200) });
+    ok(FL.isId(p.id) && p.name.length <= 80 && !p.name.startsWith(" "));
+    const album = FL.model.newAlbum({ title: "Project test", aspect: "square", display: "single" });
+    try {
+      await FL.store.saveAlbum(album, null, p.id);
+      eq((await FL.store.listAlbums()).find((a) => a.id === album.id).project, p.id);
+      await FL.store.saveAlbum(album, null); // a normal save keeps the project
+      eq((await FL.store.listAlbums()).find((a) => a.id === album.id).project, p.id);
+      await FL.store.updateAlbum(album.id, { title: "Renamed\u0000 album" });
+      eq((await FL.store.listAlbums()).find((a) => a.id === album.id).title, "Renamed album");
+      await FL.store.deleteProject(p.id);
+      ok(!(await FL.store.listProjects()).some((x) => x.id === p.id), "project gone");
+      eq((await FL.store.listAlbums()).find((a) => a.id === album.id).project, "");
+    } finally {
+      await FL.store.deleteAlbum(album.id);
+      await FL.store.deleteProject(p.id);
+    }
+  });
+
   /* ---------- Report ---------- */
   const failed = results.filter((r) => !r[1]);
   const head = document.createElement("h1");

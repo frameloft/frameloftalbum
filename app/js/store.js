@@ -10,11 +10,12 @@
   function open() {
     if (dbp) return dbp;
     dbp = new Promise((resolve, reject) => {
-      const req = indexedDB.open(DB_NAME, 1);
+      const req = indexedDB.open(DB_NAME, 2); // 2: projects
       req.onupgradeneeded = () => {
         const db = req.result;
         if (!db.objectStoreNames.contains("albums")) db.createObjectStore("albums", { keyPath: "id" });
         if (!db.objectStoreNames.contains("blobs")) db.createObjectStore("blobs");
+        if (!db.objectStoreNames.contains("projects")) db.createObjectStore("projects", { keyPath: "id" });
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error || new Error("Storage is not available"));
@@ -39,7 +40,8 @@
   async function listAlbums() {
     const all = (await tx("albums", "readonly", (s) => s.getAll())) || [];
     return all
-      .map((r) => ({ id: r.id, title: typeof r.title === "string" ? r.title : "Untitled", updated: Number(r.updated) || 0, pages: Number(r.pages) || 0, cover: r.cover instanceof Blob ? r.cover : null }))
+      .filter((r) => FL.isId(r.id))
+      .map((r) => ({ id: r.id, title: FL.str(r.title, 120) || "Untitled album", updated: Number(r.updated) || 0, pages: Number(r.pages) || 0, project: FL.isId(r.project) ? r.project : "", cover: r.cover instanceof Blob ? r.cover : null }))
       .sort((a, b) => b.updated - a.updated);
   }
   async function loadAlbum(id) {
@@ -47,13 +49,53 @@
     if (!r || typeof r.json !== "string") throw new Error("Album not found");
     return FL.model.sanitizeAlbum(JSON.parse(r.json));
   }
-  function saveAlbum(album, cover) {
+  /**
+   * Save an album. The project it belongs to is kept with the album on this device,
+   * not inside the album (album files moved to another device arrive without one).
+   * project: an id, "" for none, or undefined to keep the current one.
+   */
+  function saveAlbum(album, cover, project) {
     album.updated = Date.now();
     const rec = { id: album.id, title: album.title, updated: album.updated, pages: album.pages.length, json: JSON.stringify(album) };
-    return tx("albums", "readwrite", (s) => s.get(album.id)).then((old) => {
+    return tx("albums", "readonly", (s) => s.get(album.id)).then((old) => {
       rec.cover = cover || (old && old.cover) || null;
+      rec.project = project !== undefined ? (FL.isId(project) ? project : "") : (old && FL.isId(old.project) ? old.project : "");
       return tx("albums", "readwrite", (s) => s.put(rec));
     });
+  }
+  /** Change an album's name and/or project without opening it. */
+  async function updateAlbum(id, changes) {
+    const r = await tx("albums", "readonly", (s) => s.get(id));
+    if (!r || typeof r.json !== "string") throw new Error("Album not found");
+    if (changes.project !== undefined) r.project = FL.isId(changes.project) ? changes.project : "";
+    if (changes.title !== undefined) {
+      const album = FL.model.sanitizeAlbum(JSON.parse(r.json));
+      album.title = FL.str(changes.title, 120).trim() || "Untitled album";
+      album.updated = Date.now();
+      r.json = JSON.stringify(album);
+      r.title = album.title;
+      r.updated = album.updated;
+    }
+    return tx("albums", "readwrite", (s) => s.put(r));
+  }
+
+  /* ---------- Projects: named groups of albums ---------- */
+  async function listProjects() {
+    const all = (await tx("projects", "readonly", (s) => s.getAll())) || [];
+    return all
+      .filter((p) => FL.isId(p.id))
+      .map((p) => ({ id: p.id, name: FL.str(p.name, 80).trim() || "Untitled project", created: Number(p.created) || 0 }))
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+  }
+  function saveProject(project) {
+    const rec = { id: FL.isId(project.id) ? project.id : FL.uid(), name: FL.str(project.name, 80).trim() || "Untitled project", created: Number(project.created) || Date.now() };
+    return tx("projects", "readwrite", (s) => s.put(rec)).then(() => rec);
+  }
+  /** Delete a project. Its albums are kept and move to "No project". */
+  async function deleteProject(id) {
+    const albums = (await tx("albums", "readonly", (s) => s.getAll())) || [];
+    for (const r of albums) if (r.project === id) { r.project = ""; await tx("albums", "readwrite", (s) => s.put(r)); }
+    await tx("projects", "readwrite", (s) => s.delete(id));
   }
   async function deleteAlbum(id) {
     await tx("albums", "readwrite", (s) => s.delete(id));
@@ -70,5 +112,5 @@
     try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (_) { /* optional */ }
   }
 
-  FL.store = { listAlbums, loadAlbum, saveAlbum, deleteAlbum, putBlob, getBlob, deleteBlob, estimate, persist };
+  FL.store = { listAlbums, loadAlbum, saveAlbum, updateAlbum, deleteAlbum, listProjects, saveProject, deleteProject, putBlob, getBlob, deleteBlob, estimate, persist };
 })(window.FL);

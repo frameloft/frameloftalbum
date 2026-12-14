@@ -2,11 +2,11 @@
  * or sees albums or photos (those live in the browser's private storage), and it
  * only answers requests for this app's own address. */
 "use strict";
-const CACHE = "fl-albums-1.1.0";
+const CACHE = "fl-albums-1.2.0";
 const FILES = [
   "./", "index.html", "manifest.webmanifest", "css/app.css", "icons/icon-64.png", "icons/icon-180.png", "icons/icon-512.png",
   "js/util.js", "js/exif.js", "js/zip.js", "js/model.js", "js/store.js", "js/photos.js", "js/render.js", "js/runtime.js",
-  "js/editor.js", "js/sidebar.js", "js/inspector.js", "js/music.js", "js/export.js", "js/main.js", "js/pwa.js",
+  "js/editor.js", "js/sidebar.js", "js/inspector.js", "js/music.js", "js/export.js", "js/library.js", "js/menu.js", "js/main.js", "js/pwa.js",
 ];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
