@@ -19,7 +19,7 @@ make_shell() {
   cat > "$tauri/Cargo.toml" <<EOF
 [package]
 name = "frameloft-digital-albums"
-version = "1.1.0"
+version = "1.2.0"
 description = "Frameloft Digital Albums ($desc)"
 authors = ["Frameloft contributors"]
 license = "MIT"
@@ -102,7 +102,7 @@ EOF
 {
   "\$schema": "https://schema.tauri.app/config/2",
   "productName": "Frameloft Digital Albums",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "identifier": "app.frameloft.albums",
   "build": {
     "frontendDist": "../../app"
@@ -143,7 +143,7 @@ EOF
   cat > "$dir/package.json" <<EOF
 {
   "name": "frameloft-digital-albums-$plat",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "Build scripts for Frameloft Digital Albums ($desc). The app itself has no npm dependencies.",
   "scripts": {
@@ -153,7 +153,7 @@ EOF
     "icons": "tauri icon ../app/icons/$iconfile"$extra_scripts
   },
   "devDependencies": {
-    "@tauri-apps/cli": "2.12.6"
+    "@tauri-apps/cli": "2.13.0"
   }
 }
 EOF

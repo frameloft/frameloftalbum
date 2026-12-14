@@ -301,10 +301,21 @@
     } finally { prog.close(); }
   }
 
-  /* ---------- Project file (.flalbum) ---------- */
-  async function saveProject() {
+  /* ---------- Album file (.flalbum) ---------- */
+  /** Session-only memory of the file each album was opened from or saved to. */
+  const albumFiles = new Map();
+  const rememberFile = (albumId, path) => { if (typeof path === "string" && path) albumFiles.set(albumId, path); };
+  const albumFile = (albumId) => albumFiles.get(albumId) || "";
+
+  /**
+   * Save the album as a .flalbum file. Save writes to the file it came from or was last
+   * saved to (desktop app); Save As (opts.as), or no file yet, asks where to save.
+   */
+  async function saveProject(opts = {}) {
     const a = app().album;
-    const prog = progress("Saving album file");
+    if (!a) return;
+    const known = !opts.as && FL.tauri() ? albumFile(a.id) : "";
+    const prog = progress(known ? "Saving " + FL.fileNameOf(known) : "Saving album file");
     try {
       await app().saveNow();
       const entries = [{ name: "album.json", data: new TextEncoder().encode(JSON.stringify(a)) }];
@@ -319,16 +330,28 @@
       }
       const track = await FL.music.trackBlob();
       if (track) entries.push({ name: "music/" + a.music.trackId + ".bin", data: new Uint8Array(await track.arrayBuffer()) });
-      const zip = FL.zip.writeZip(entries);
+      const zip = new Blob([FL.zip.writeZip(entries)], { type: "application/octet-stream" });
       prog.close();
-      if (await FL.saveBlob(new Blob([zip], { type: "application/octet-stream" }), fileBase(), "Frameloft album", "flalbum")) toast("Album file saved. Open it on any device with Frameloft Digital Albums.", "success", 5000);
+      if (known) {
+        try {
+          await FL.writeChosenFile(known, zip);
+          toast("Saved to “" + FL.fileNameOf(known) + "”.", "success");
+          return;
+        } catch (_) {
+          albumFiles.delete(a.id); // e.g. moved or now read-only: ask where to save instead
+        }
+      }
+      const where = await FL.saveBlob(zip, fileBase(), "Frameloft album", "flalbum");
+      if (!where) return;
+      rememberFile(a.id, where);
+      toast(typeof where === "string" ? "Saved to “" + FL.fileNameOf(where) + "”. Open it on any device with Frameloft Digital Albums." : "Album file saved. Open it on any device with Frameloft Digital Albums.", "success", 5000);
     } catch (e) {
       if (!(e && e.message === "cancelled")) toast("Could not save: " + (e && e.message ? e.message : "unknown error"), "error", 6000);
     } finally { prog.close(); }
   }
 
-  /** Open a .flalbum file as a new album copy. Everything inside is validated. */
-  async function importProject(file) {
+  /** Open a .flalbum file as a new album copy (in a project, if given). Everything inside is validated. */
+  async function importProject(file, project) {
     const files = await FL.zip.readZip(file);
     const json = files.get("album.json");
     if (!json || json.size > 20 * 1024 * 1024) throw new Error("This is not a Frameloft album file.");
@@ -361,7 +384,8 @@
       if (m && m.size <= 80 * 1024 * 1024) await FL.store.putBlob(album.id, "music", album.music.trackId, new Blob([m], { type: "audio/mpeg" }));
       else { album.music.mode = "none"; album.music.trackId = ""; }
     }
-    await FL.store.saveAlbum(album, null);
+    await FL.store.saveAlbum(album, null, project || "");
+    rememberFile(album.id, FL.pickedPath(file));
     return album.id;
   }
 
@@ -422,5 +446,5 @@
     return saveProject();
   }
 
-  FL.exporter = { open, saveProject, importProject, buildHtml, exportVideo, pickMime, safeJson, escHtml };
+  FL.exporter = { open, saveProject, importProject, albumFile, buildHtml, exportVideo, pickMime, safeJson, escHtml };
 })(window.FL);

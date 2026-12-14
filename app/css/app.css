@@ -247,7 +247,7 @@ label.field, div.field { display: block; margin-bottom: 10px; }
 .toast.error { border-left-color: var(--danger); }
 .toast.out { opacity: 0; transform: translateY(6px); }
 
-/* ---------- Library (start screen) ---------- */
+/* ---------- All projects (start screen) ---------- */
 .library { height: 100vh; overflow-y: auto; padding: 40px max(24px, 6vw); }
 .lib-head { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-bottom: 26px; }
 .lib-brand { display: flex; gap: 16px; align-items: center; }
@@ -264,8 +264,29 @@ label.field, div.field { display: block; margin-bottom: 10px; }
 .nocover { color: var(--text-3); }
 .lib-card .meta { padding: 10px 12px; }
 .lib-card .name { font-weight: 600; margin-bottom: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lib-card .del { position: absolute; top: 6px; right: 6px; background: rgba(0, 0, 0, 0.5); color: #fff; display: none; }
-.lib-card:hover .del { display: inline-flex; }
+.lib-card .more { position: absolute; top: 6px; right: 6px; background: rgba(0, 0, 0, 0.5); color: #fff; opacity: 0; }
+.lib-card:hover .more, .lib-card:focus-within .more, .lib-card .more:focus-visible { opacity: 1; }
+.lib-card[draggable="true"] { cursor: pointer; }
+.lib-body { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; align-items: start; }
+.lib-nav { position: sticky; top: 0; display: flex; flex-direction: column; gap: 2px; }
+.lib-nav .section-title { margin-top: 14px; }
+.lib-nav-item { display: flex; align-items: center; gap: 9px; width: 100%; text-align: left; background: transparent; border: 1px solid transparent; padding: 7px 10px; border-radius: 7px; color: var(--text-2); }
+.lib-nav-item:hover { background: var(--bg-2); color: var(--text); }
+.lib-nav-item.active { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
+.lib-nav-item.drop { border-style: dashed; border-color: var(--accent); background: var(--accent-soft); }
+.lib-nav-item .label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lib-nav-item .count { font-size: 11px; color: var(--text-3); }
+.lib-nav-empty { margin: 4px 10px; }
+.lib-nav-add { justify-content: flex-start; margin-top: 4px; color: var(--text-2); }
+.lib-section { margin-bottom: 30px; }
+.lib-section .section-title { display: flex; align-items: baseline; justify-content: flex-start; gap: 0; }
+.lib-project-head { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+.lib-project-head h2 { margin: 0; font-size: 19px; }
+.grow { flex: 1; }
+button.link { background: none; border: none; padding: 0; color: inherit; font: inherit; text-transform: inherit; letter-spacing: inherit; cursor: pointer; }
+button.link:hover { color: var(--accent); }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 760px) { .lib-body { grid-template-columns: 1fr; } .lib-nav { position: static; } .row2 { grid-template-columns: 1fr; } }
 .lib-empty { grid-column: 1 / -1; padding: 50px; text-align: center; color: var(--text-2); border: 1px dashed var(--line-2); border-radius: 10px; }
 
 /* ---------- Present ---------- */

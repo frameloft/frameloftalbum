@@ -1,6 +1,6 @@
 [package]
 name = "frameloft-digital-albums"
-version = "1.1.0"
+version = "1.2.0"
 description = "Frameloft Digital Albums (macOS and Windows)"
 authors = ["Frameloft contributors"]
 license = "MIT"

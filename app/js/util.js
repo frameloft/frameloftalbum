@@ -192,6 +192,7 @@ window.FL = window.FL || {};
   /**
    * Save a Blob. Desktop shell: native Save dialog, written only to the path the person picks.
    * iPhone/iPad: share sheet when available. Browser: normal download.
+   * Returns the chosen path in the desktop shell, true elsewhere, false if cancelled.
    */
   async function saveBlob(blob, fileName, filterName, ext) {
     const name = safeFileName(fileName, "album") + (ext ? "." + ext : "");
@@ -201,7 +202,7 @@ window.FL = window.FL || {};
       if (!path) return false;
       const bytes = new Uint8Array(await blob.arrayBuffer());
       await t.fs.writeFile(path, bytes);
-      return true;
+      return path;
     }
     const isTouch = isIOS();
     if (isTouch && navigator.canShare) {
@@ -218,6 +219,20 @@ window.FL = window.FL || {};
     setTimeout(() => URL.revokeObjectURL(url), 60000);
     return true;
   }
+
+  /**
+   * Write again to a file the person chose in a Save or Open dialog during this session
+   * (the dialog is what allows it; the shell refuses any other path).
+   */
+  async function writeChosenFile(path, blob) {
+    const t = tauri();
+    if (!t || typeof path !== "string" || !path) throw new Error("No file to save to.");
+    await t.fs.writeFile(path, new Uint8Array(await blob.arrayBuffer()));
+  }
+  /** The path a file came from, when it was picked in the desktop Open dialog. */
+  const pickedPaths = new WeakMap();
+  const pickedPath = (file) => pickedPaths.get(file) || "";
+  const fileNameOf = (path) => str(String(path || "").split(/[\\/]/).pop() || "", 255);
 
   const MIME_BY_EXT = Object.assign(Object.create(null), {
     jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", heic: "image/heic", heif: "image/heif", avif: "image/avif",
@@ -238,7 +253,9 @@ window.FL = window.FL || {};
         if (!info || !info.isFile || info.isSymlink) { onSkip(name); continue; }
         if (info.size > MAX_PICKED) { onSkip(name + " (too large)"); continue; }
         const bytes = await t.fs.readFile(p);
-        files.push(new File([bytes], name, { type: MIME_BY_EXT[ext] || "" }));
+        const file = new File([bytes], name, { type: MIME_BY_EXT[ext] || "" });
+        pickedPaths.set(file, p);
+        files.push(file);
       } catch (e) {
         onSkip(name);
       }
@@ -310,6 +327,6 @@ window.FL = window.FL || {};
   Object.assign(FL, {
     h, append, clear, icon, clamp, num, str, oneOf, color, uid, isId, debounce,
     formatBytes, formatTime, safeFileName, toast, modal, confirmDialog,
-    saveBlob, pickFiles, isExternalDrag, droppedFiles, canvasToBlob, blobToDataURL, tauri,
+    saveBlob, writeChosenFile, isIOS, pickedPath, fileNameOf, pickFiles, isExternalDrag, droppedFiles, canvasToBlob, blobToDataURL, tauri,
   });
 })(window.FL);

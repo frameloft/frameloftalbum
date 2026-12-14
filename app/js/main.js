@@ -131,12 +131,13 @@
     undoBtn = h("button", { class: "ghost icon", title: "Undo (⌘Z / Ctrl+Z)", "aria-label": "Undo", on: { click: app.undo } }, icon("undo"));
     redoBtn = h("button", { class: "ghost icon", title: "Redo (⇧⌘Z / Ctrl+Y)", "aria-label": "Redo", on: { click: app.redo } }, icon("redo"));
     bar.append(
-      h("button", { class: "plate", title: "All albums", on: { click: () => showLibrary() } },
+      h("button", { class: "plate", title: "All projects", on: { click: () => showLibrary() } },
         h("span", { class: "plate-mark" }, icon("book", 15)),
         h("span", { class: "plate-text" }, h("b", { text: "Frameloft" }), h("small", { text: "Digital Albums" }))),
       h("div", { class: "title" }, titleInput),
       h("div", { class: "seg" }, undoBtn, redoBtn),
       h("div", { class: "right" },
+        h("button", { title: "See all projects and albums (⇧⌘L / Ctrl+Shift+L)", on: { click: () => showLibrary() } }, icon("folder"), "All projects"),
         h("button", { title: "Add photos to this album", on: { click: () => FL.filmstrip.importPhotos() } }, icon("import"), "Add photos"),
         h("button", { title: "Fill empty frames and add pages for unused photos", on: { click: () => FL.filmstrip.autoFill() } }, icon("wand"), "Auto-layout"),
         h("button", { title: "Play the album full screen (P)", on: { click: () => present() } }, icon("play"), "Present"),
@@ -222,80 +223,9 @@
   }
   app.present = present;
 
-  /* ---------- Album library (start screen) ---------- */
-  async function showLibrary() {
-    if (app.album) await saveNow();
-    app.album = null;
-    document.getElementById("workspace").hidden = true;
-    const lib = document.getElementById("library");
-    lib.hidden = false;
-    clear(lib);
-    const list = h("div", { class: "lib-grid" });
-    lib.append(
-      h("div", { class: "lib-head" },
-        h("div", { class: "lib-brand" }, h("span", { class: "plate-mark big" }, icon("book", 26)),
-          h("div", {}, h("h1", { text: "Frameloft Digital Albums" }), h("p", { class: "muted", text: "Lay out your photos like a printed album, add stories and music, then share it as a video or an interactive book." }))),
-        h("div", { class: "lib-actions" },
-          h("button", { on: { click: openProjectFile } }, icon("folder"), "Open album file…"),
-          h("button", { class: "primary", on: { click: newAlbumDialog } }, icon("plus"), "New album"))),
-      h("div", { class: "section-title", text: "Your albums" }),
-      list);
-    const albums = await FL.store.listAlbums().catch(() => []);
-    if (!albums.length) {
-      list.append(h("div", { class: "lib-empty" }, h("p", { text: "No albums yet." }), h("button", { class: "primary", on: { click: newAlbumDialog } }, icon("plus"), "Create your first album")));
-      return;
-    }
-    for (const al of albums) {
-      const img = al.cover ? h("img", { alt: "", src: URL.createObjectURL(al.cover) }) : h("div", { class: "nocover" }, icon("book", 28));
-      const card = h("div", { class: "lib-card", tabindex: "0", role: "button", "aria-label": "Open " + al.title, on: {
-        click: () => openAlbum(al.id),
-        keydown: (e) => { if (e.key === "Enter") openAlbum(al.id); },
-      } },
-        h("div", { class: "cover" }, img),
-        h("div", { class: "meta" },
-          h("div", { class: "name", text: al.title }),
-          h("div", { class: "faint", text: al.pages + " pages · " + new Date(al.updated).toLocaleDateString() })),
-        h("button", { class: "ghost icon del", title: "Delete album", "aria-label": "Delete " + al.title, on: { click: async (e) => {
-          e.stopPropagation();
-          if (await FL.confirmDialog("Delete album?", "“" + al.title + "” and its photos will be removed from this device. Photo files on your disk are not touched. This cannot be undone.", "Delete", "danger")) {
-            await FL.store.deleteAlbum(al.id);
-            showLibrary();
-          }
-        } } }, icon("trash")));
-      list.append(card);
-    }
-  }
+  /* ---------- All projects (start screen): see library.js ---------- */
+  const showLibrary = (v) => FL.library.show(v);
   app.showLibrary = showLibrary;
-
-  async function newAlbumDialog() {
-    let aspect = "landscape-3-2", display = "spread";
-    const title = h("input", { type: "text", maxlength: "120", value: "My album", placeholder: "Album title" });
-    const shapes = h("div", { class: "shape-pick" });
-    const shapeBtns = Object.entries(M.ASPECTS).map(([id, a]) => {
-      const box = h("span", { class: "shape-box" });
-      const s = 46 / Math.max(a.w, a.h);
-      box.style.width = Math.round(a.w * s) + "px";
-      box.style.height = Math.round(a.h * s) + "px";
-      const b = h("button", { class: id === aspect ? "active" : "", on: { click: () => { aspect = id; shapeBtns.forEach((x) => x.classList.toggle("active", x === b)); } } }, box, h("span", { text: a.label }));
-      return b;
-    });
-    shapes.append(...shapeBtns);
-    const dispBtns = [["spread", "Book spreads", "Two pages side by side; pages turn like a real album."], ["single", "Single pages", "One page at a time; best for TV and phones."]].map(([id, label, hint]) => {
-      const b = h("button", { class: ["disp", id === display ? "active" : ""], on: { click: () => { display = id; dispBtns.forEach((x) => x.classList.toggle("active", x === b)); } } }, h("b", { text: label }), h("small", { class: "muted", text: hint }));
-      return b;
-    });
-    const ok = await modal("New album", [
-      h("label", { class: "field" }, h("span", { text: "Title" }), title),
-      h("div", { class: "field" }, h("span", { class: "label", text: "Page shape" }), shapes),
-      h("div", { class: "field" }, h("span", { class: "label", text: "How it is shown" }), h("div", { class: "disp-pick" }, dispBtns)),
-      h("p", { class: "faint", text: "You can change all of this later in the Album panel." }),
-    ], [{ label: "Cancel", value: false }, { label: "Create album", value: true, kind: "primary" }], { wide: true, icon: "book" });
-    if (!ok) return;
-    const album = M.newAlbum({ title: title.value, aspect, display });
-    await FL.store.saveAlbum(album, null);
-    await openAlbum(album.id);
-    toast("Album created. Add photos to begin.", "success");
-  }
 
   async function openAlbum(id) {
     let album;
@@ -311,6 +241,7 @@
     document.getElementById("library").hidden = true;
     document.getElementById("workspace").hidden = false;
     try { localStorage.setItem("fl-last", id); } catch (_) { /* private mode */ }
+    FL.library.noteOpened(id);
     buildToolbar();
     FL.editor.mount();
     FL.sidebar.mount();
@@ -318,21 +249,33 @@
     FL.inspector.refresh();
     status();
     FL.store.persist();
+    if (FL.menu) FL.menu.refresh();
     return true;
   }
   app.openAlbum = openAlbum;
 
-  async function openProjectFile() {
-    const [file] = await FL.pickFiles(".flalbum,application/zip", false);
-    if (!file) return;
-    try {
-      const id = await FL.exporter.importProject(file);
-      await openAlbum(id);
-      toast("Album opened.", "success");
-    } catch (e) {
-      toast(e && e.message ? e.message : "That file could not be opened.", "error", 5000);
-    }
-  }
+  /* ---------- Commands (File menu, toolbar and keyboard all come here) ---------- */
+  const COMMANDS = {
+    "new-album": () => FL.library.newAlbum(),
+    "new-project": () => FL.library.newProject(),
+    open: () => FL.library.openFile(),
+    library: () => showLibrary(),
+    save: () => app.album && FL.exporter.saveProject(),
+    "save-as": () => app.album && FL.exporter.saveProject({ as: true }),
+    export: () => app.album && FL.exporter.open(),
+    "clear-recent": () => { FL.library.clearRecent(); if (FL.menu) FL.menu.refresh(); },
+  };
+  let lastCommand = "", lastCommandAt = 0;
+  /** Run a command. A key press can reach both the page and the native menu: run it once. */
+  app.command = function (name, arg) {
+    const now = performance.now();
+    if (name === lastCommand && now - lastCommandAt < 400) return;
+    lastCommand = name;
+    lastCommandAt = now;
+    if (player || document.querySelector(".backdrop")) return; // finish the open dialog or Present first
+    if (name === "recent" && FL.isId(arg)) { openAlbum(arg).then((ok) => { if (!ok) showLibrary(); }); return; }
+    if (Object.prototype.hasOwnProperty.call(COMMANDS, name)) COMMANDS[name]();
+  };
 
   /* ---------- Keyboard ---------- */
   function typing(e) {
@@ -344,7 +287,8 @@
     const mod = e.metaKey || e.ctrlKey;
     if (mod && e.key.toLowerCase() === "z" && !typing(e)) { e.preventDefault(); e.shiftKey ? app.redo() : app.undo(); return; }
     if (mod && e.key.toLowerCase() === "y" && !typing(e)) { e.preventDefault(); app.redo(); return; }
-    if (mod && e.key.toLowerCase() === "s") { e.preventDefault(); FL.exporter.saveProject(); return; }
+    if (mod && e.key.toLowerCase() === "s") { e.preventDefault(); app.command(e.shiftKey ? "save-as" : "save"); return; }
+    if (mod && e.shiftKey && e.key.toLowerCase() === "l") { e.preventDefault(); app.command("library"); return; }
     if (typing(e)) return;
     if (e.key === "ArrowRight") { FL.editor.step(1); e.preventDefault(); }
     else if (e.key === "ArrowLeft") { FL.editor.step(-1); e.preventDefault(); }
@@ -367,6 +311,7 @@
     } catch (_) { /* player.css fallback is linked in index.html */ }
     let last = null;
     try { last = localStorage.getItem("fl-last"); } catch (_) { /* ignore */ }
+    if (FL.menu) FL.menu.install();
     if (last && FL.isId(last)) openAlbum(last).then((ok) => { if (!ok) showLibrary(); }); else showLibrary();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();

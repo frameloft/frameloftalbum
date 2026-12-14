@@ -1,6 +1,6 @@
 # Frameloft Digital Albums
 
-Digital album for displaying your cherished snaps. Version 1.1.0
+Digital album for displaying your cherished snaps. Version 1.2.0
 
 Lay out your photos like a printed album, add headings, stories and camera details, choose how pages turn, add music, then share the album as a video, an interactive book, a website embed or print.
 
@@ -25,7 +25,9 @@ It has the same look and workflow as Frameloft, so the two can later be joined: 
   | Print / PDF | Each page at 300 dpi as a printed sheet (8–14 inch); choose "Save as PDF" in the print window. |
   | Page images | Every page as a high-resolution JPEG, in a ZIP. |
   | Album file (`.flalbum`) | Photos, layout, text and music in one file, to back up or move between Mac, Windows, Linux, iPad and iPhone. |
-- **Undo/redo**, auto-save on the device, light and dark themes, album library.
+- **Projects.** Organise albums into named projects (a wedding, a trip, a family). **All projects** shows every album in one window, grouped by project; drag an album onto a project to move it, or rename, move and delete it from its options.
+- **File menu** (desktop app): New Album, New Project, Open Album File, Open Recent, All Projects, Save, Save As and Export, with the usual shortcuts (⌘N, ⌘O, ⌘S, ⇧⌘S, ⌘E, ⇧⌘L; Ctrl on Windows and Linux).
+- **Undo/redo**, auto-save on the device, light and dark themes.
 
 ## Folders
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0 — 2026-12-14
+
+- **Projects.** Albums can be organised into named projects, each holding any number of albums with their own names. Create, rename and delete projects; deleting a project keeps its albums (they move to "No project").
+- **All projects window.** Every album in one place, grouped by project, with views for All albums, Recent and No project. Drag an album onto a project to move it, or use its options to rename, move or delete it. New albums and opened album files go into the project you are viewing.
+- **All projects button** in the toolbar, next to Add photos (the Frameloft badge still works too).
+- **File menu** in the desktop app: New Album, New Project, Open Album File, Open Recent (the last 10 albums, with Clear Menu), All Projects, Save, Save As and Export. Save writes back to the album file it was opened from or last saved to; Save As always asks.
+- Fixed: pressing Enter in a name box could reopen the dialog straight away.
+- Six new tests (32 in all).
+
 ## 1.1.0 — 2026-12-05
 
 - **Real page curl.** The page turn has been rebuilt: the bottom corner lifts first, the paper rolls diagonally over itself with shading and a highlight, shows its back (the next page) as it turns, casts a soft shadow and settles flat on the left. Forward, backward, cover and single-page turns all use it, in Present mode, video and interactive exports.
