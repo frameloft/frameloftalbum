@@ -31,7 +31,7 @@ Frameloft Digital Albums was designed after the Frameloft (Lumio) security audit
 
 ## Tests
 
-Open `tests/tests.html` through the local server (`perl tools/dev-server.pl`). The 26 tests cover the EXIF parser (including fuzzing and loop protection), ZIP reader/writer (traversal names, compression, truncation), album validation (NaN/Infinity, oversized input, unknown ids, `__proto__`), escaping, file names, every transition (including start/end frames of the page curl) and drop handling.
+Open `tests/tests.html` through the local server (`perl tools/dev-server.pl`). The 32 tests cover the EXIF parser (including fuzzing and loop protection), ZIP reader/writer (traversal names, compression, truncation), album validation (NaN/Infinity, oversized input, unknown ids, `__proto__`), escaping, file names, every transition (including start/end frames of the page curl), drop handling, and projects, recent albums and the File menu (unknown project ids, names and menu text are cleaned).
 
 ## Reporting a problem
 
