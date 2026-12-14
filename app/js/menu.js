@@ -33,6 +33,9 @@
       { id: "save-as", text: "Save As…", accelerator: "CmdOrCtrl+Shift+S", enabled: hasAlbum },
       { sep: true },
       { id: "export", text: "Export…", accelerator: "CmdOrCtrl+E", enabled: hasAlbum },
+      { sep: true },
+      { id: "backup-now", text: "Back Up Changed Albums Now" },
+      { id: "backup-settings", text: "Automatic Backups…" },
     ];
   }
 

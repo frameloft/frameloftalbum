@@ -70,6 +70,7 @@
         h("div", { class: "lib-brand" }, h("span", { class: "plate-mark big" }, icon("book", 26)),
           h("div", {}, h("h1", { text: "All projects" }), h("p", { class: "muted", text: "Every album on this device, organised into projects. Drag an album onto a project to move it." }))),
         h("div", { class: "lib-actions" },
+          backupPill(),
           h("button", { on: { click: () => openFile() } }, icon("folder"), "Open album file…"),
           h("button", { on: { click: () => newProject() } }, icon("plus"), "New project"),
           h("button", { class: "primary", on: { click: () => newAlbum() } }, icon("plus"), "New album"))),
@@ -83,6 +84,7 @@
           h("button", { class: "ghost lib-nav-add", on: { click: () => newProject() } }, icon("plus"), "New project")),
         h("div", { class: "lib-main" }, mainArea())));
     if (FL.menu) FL.menu.refresh();
+    if (FL.backup) FL.backup.run(); // back up what changed in the album just closed
 
     function mainArea() {
       if (view === "all") {
@@ -130,6 +132,21 @@
       return h("div", { class: "lib-empty" }, h("p", { text }), action ? h("button", { class: "primary", on: { click: () => newAlbum() } }, icon("plus"), action) : null);
     }
   }
+  /* ---------- Backup status (desktop app) ---------- */
+  let pill = null;
+  function backupPill() {
+    if (!FL.backup || !FL.backup.available()) return null;
+    pill = h("button", { class: "backup-pill", title: "Automatic backups of every album to a folder you choose", on: { click: () => FL.backup.settings() } });
+    refreshBackup();
+    FL.backup.refreshFolder().then(refreshBackup);
+    return pill;
+  }
+  function refreshBackup() {
+    if (!pill) return;
+    FL.clear(pill).append(icon("save"), "Backups: " + FL.backup.statusText());
+    pill.classList.toggle("off", !FL.backup.isOn());
+  }
+
   const canDropOn = (id) => id === "none" || FL.isId(id);
 
   function card(al, projects) {
@@ -261,5 +278,5 @@
     }
   }
 
-  FL.library = { show, newAlbum, newProject, openFile, noteOpened, clearRecent, recentAlbums, cleanView, groupAlbums, pushRecent, askName };
+  FL.library = { show, newAlbum, newProject, openFile, refreshBackup, noteOpened, clearRecent, recentAlbums, cleanView, groupAlbums, pushRecent, askName };
 })(window.FL);

@@ -19,7 +19,7 @@ make_shell() {
   cat > "$tauri/Cargo.toml" <<EOF
 [package]
 name = "frameloft-digital-albums"
-version = "1.2.0"
+version = "1.3.0"
 description = "Frameloft Digital Albums ($desc)"
 authors = ["Frameloft contributors"]
 license = "MIT"
@@ -33,8 +33,9 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
-# Deliberately tiny: the shell only shows the app and offers a native Save dialog.
-# No shell/process access, no network client, no custom commands.
+# Deliberately tiny: the shell shows the app, offers native Open/Save dialogs and, on
+# desktop, writes album backups into one chosen folder (src/backup.rs).
+# No shell/process access, no network client.
 # Commit Cargo.lock after the first build so every build uses the same, audited versions.
 [dependencies]
 tauri = { version = "2.12", features = [] }
@@ -56,21 +57,34 @@ EOF
 
   cat > "$tauri/src/lib.rs" <<'EOF'
 //! Frameloft Digital Albums shell. All album logic lives in the web app (../../app).
-//! This shell registers no custom commands: the web view can only ask for a native
-//! Save dialog and write to the single file the person picked in that dialog.
+//! The web view can ask for native Open/Save dialogs and use only the files picked in
+//! them. On desktop it can also write album backups, but only as plain `.flalbum` files
+//! inside the one folder the person chose (see backup.rs). Nothing else.
+
+#[cfg(desktop)]
+mod backup;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let result = tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_fs::init())
-        .run(tauri::generate_context!());
+        .plugin(tauri_plugin_fs::init());
+    #[cfg(desktop)]
+    let builder = builder.invoke_handler(tauri::generate_handler![
+        backup::backup_folder,
+        backup::backup_choose_folder,
+        backup::backup_turn_off,
+        backup::backup_write
+    ]);
+    let result = builder.run(tauri::generate_context!());
     if let Err(e) = result {
         eprintln!("Frameloft Digital Albums could not start: {e}");
         std::process::exit(1);
     }
 }
 EOF
+
+  cp "$ROOT/tools/shell/backup.rs" "$tauri/src/backup.rs"
 
   cat > "$tauri/src/main.rs" <<'EOF'
 // Hide the extra console window on Windows release builds.
@@ -102,7 +116,7 @@ EOF
 {
   "\$schema": "https://schema.tauri.app/config/2",
   "productName": "Frameloft Digital Albums",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "identifier": "app.frameloft.albums",
   "build": {
     "frontendDist": "../../app"
@@ -143,7 +157,7 @@ EOF
   cat > "$dir/package.json" <<EOF
 {
   "name": "frameloft-digital-albums-$plat",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "private": true,
   "description": "Build scripts for Frameloft Digital Albums ($desc). The app itself has no npm dependencies.",
   "scripts": {

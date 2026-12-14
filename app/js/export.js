@@ -308,6 +308,27 @@
   const albumFile = (albumId) => albumFiles.get(albumId) || "";
 
   /**
+   * Pack an album (any album in storage, not only the open one) into .flalbum bytes:
+   * album.json plus its photos, thumbnails and embedded music.
+   */
+  async function packAlbum(a, onPhoto) {
+    const entries = [{ name: "album.json", data: new TextEncoder().encode(JSON.stringify(a)) }];
+    let i = 0;
+    for (const p of a.photos) {
+      const b = await FL.store.getBlob(a.id, "photo", p.id);
+      const t = await FL.store.getBlob(a.id, "thumb", p.id);
+      if (b instanceof Blob) entries.push({ name: "photos/" + p.id + ".jpg", data: new Uint8Array(await b.arrayBuffer()) });
+      if (t instanceof Blob) entries.push({ name: "thumbs/" + p.id + ".jpg", data: new Uint8Array(await t.arrayBuffer()) });
+      if (onPhoto) onPhoto(++i, a.photos.length);
+    }
+    if (a.music.mode === "embed" && a.music.trackId) {
+      const track = await FL.store.getBlob(a.id, "music", a.music.trackId);
+      if (track instanceof Blob) entries.push({ name: "music/" + a.music.trackId + ".bin", data: new Uint8Array(await track.arrayBuffer()) });
+    }
+    return new Blob([FL.zip.writeZip(entries)], { type: "application/octet-stream" });
+  }
+
+  /**
    * Save the album as a .flalbum file. Save writes to the file it came from or was last
    * saved to (desktop app); Save As (opts.as), or no file yet, asks where to save.
    */
@@ -318,19 +339,10 @@
     const prog = progress(known ? "Saving " + FL.fileNameOf(known) : "Saving album file");
     try {
       await app().saveNow();
-      const entries = [{ name: "album.json", data: new TextEncoder().encode(JSON.stringify(a)) }];
-      let i = 0;
-      for (const p of a.photos) {
+      const zip = await packAlbum(a, (i, n) => {
         if (prog.cancelled) throw new Error("cancelled");
-        const b = await FL.store.getBlob(a.id, "photo", p.id);
-        const t = await FL.store.getBlob(a.id, "thumb", p.id);
-        if (b instanceof Blob) entries.push({ name: "photos/" + p.id + ".jpg", data: new Uint8Array(await b.arrayBuffer()) });
-        if (t instanceof Blob) entries.push({ name: "thumbs/" + p.id + ".jpg", data: new Uint8Array(await t.arrayBuffer()) });
-        prog.set(++i / (a.photos.length + 1), "Packing photo " + i + " of " + a.photos.length + "…");
-      }
-      const track = await FL.music.trackBlob();
-      if (track) entries.push({ name: "music/" + a.music.trackId + ".bin", data: new Uint8Array(await track.arrayBuffer()) });
-      const zip = new Blob([FL.zip.writeZip(entries)], { type: "application/octet-stream" });
+        prog.set(i / (n + 1), "Packing photo " + i + " of " + n + "…");
+      });
       prog.close();
       if (known) {
         try {
@@ -446,5 +458,5 @@
     return saveProject();
   }
 
-  FL.exporter = { open, saveProject, importProject, albumFile, buildHtml, exportVideo, pickMime, safeJson, escHtml };
+  FL.exporter = { open, saveProject, importProject, albumFile, packAlbum, buildHtml, exportVideo, pickMime, safeJson, escHtml };
 })(window.FL);
