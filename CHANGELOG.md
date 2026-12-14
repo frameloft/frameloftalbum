@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0 — 2026-12-14
+
+- **Automatic backups** (desktop app). Choose a folder once (ideally in iCloud Drive, Dropbox, OneDrive or on an external disk) and every album that changes is saved there as a `.flalbum` file: when you leave an album, when the app starts and every 10 minutes while you work. Set it up from **Backups** in All projects or **File ▸ Automatic Backups…**; **File ▸ Back Up Changed Albums Now** runs one straight away. Restore an album by opening its backup.
+- The desktop shell gains four small commands for this (see SECURITY.md). They can only write plain `.flalbum` files into the chosen folder, by way of a temporary file, and never follow links.
+- Four new Rust tests and two new app tests (34 in all). GitHub now runs the Rust tests on every build.
+
 ## 1.2.0 — 2026-12-14
 
 - **Projects.** Albums can be organised into named projects, each holding any number of albums with their own names. Create, rename and delete projects; deleting a project keeps its albums (they move to "No project").

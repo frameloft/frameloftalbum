@@ -250,6 +250,7 @@
     status();
     FL.store.persist();
     if (FL.menu) FL.menu.refresh();
+    if (FL.backup) FL.backup.run(); // e.g. the album that was open before
     return true;
   }
   app.openAlbum = openAlbum;
@@ -263,6 +264,8 @@
     save: () => app.album && FL.exporter.saveProject(),
     "save-as": () => app.album && FL.exporter.saveProject({ as: true }),
     export: () => app.album && FL.exporter.open(),
+    "backup-now": () => FL.backup.run({ manual: true }),
+    "backup-settings": () => FL.backup.settings(),
     "clear-recent": () => { FL.library.clearRecent(); if (FL.menu) FL.menu.refresh(); },
   };
   let lastCommand = "", lastCommandAt = 0;
@@ -312,6 +315,7 @@
     let last = null;
     try { last = localStorage.getItem("fl-last"); } catch (_) { /* ignore */ }
     if (FL.menu) FL.menu.install();
+    if (FL.backup) FL.backup.start();
     if (last && FL.isId(last)) openAlbum(last).then((ok) => { if (!ok) showLibrary(); }); else showLibrary();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();

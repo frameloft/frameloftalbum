@@ -257,6 +257,17 @@
     ok(ev.defaultPrevented, "Enter must not also press the button that gets focus back");
     eq(document.querySelectorAll(".backdrop").length, 0);
   });
+  await test("Backups: file names are plain, unique per album and end in .flalbum", () => {
+    eq(FL.backup.fileName({ id: "a1b2c3d4e5f60718", title: "Family favs" }), "Family favs (a1b2c3).flalbum");
+    const evil = FL.backup.fileName({ id: "a1b2c3d4e5f60718", title: "../../etc/passwd\u0000:*?" });
+    ok(!/[\\/:*?\u0000]/.test(evil) && !evil.startsWith(".") && evil.endsWith(" (a1b2c3).flalbum"), evil);
+    ok(FL.backup.fileName({ id: "a1b2c3d4e5f60718", title: "x".repeat(300) }).length <= 120);
+    eq(FL.backup.fileName({ id: "a1b2c3d4e5f60718", title: "" }), "Album (a1b2c3).flalbum");
+  });
+  await test("Backups: only albums changed since their last backup are due", () => {
+    const done = Object.assign(Object.create(null), { [A1]: 100, [A2]: 50 });
+    eq(FL.backup.due([{ id: A1, updated: 100 }, { id: A2, updated: 80 }, { id: A3, updated: 1 }], done).map((a) => a.id), [A2, A3]);
+  });
   await test("Store: deleting a project keeps its albums (moved to no project)", async () => {
     const p = await FL.store.saveProject({ name: "  Test project " + "x".repeat(200) });
     ok(FL.isId(p.id) && p.name.length <= 80 && !p.name.startsWith(" "));
