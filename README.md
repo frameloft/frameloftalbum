@@ -2,6 +2,7 @@
 
 Digital album for displaying your cherished snaps. Version 1.3.0
 
+The vast majority of us take photos on our phones or cameras to cherish the moments we share with our loved ones and friends, the places we visit, and the events we attend. These photos are a treasure trove, and most often they sit on our hard drives, in Google Photos, or on our computers. Google Photos, iOS, and similar platforms create moments, and there are software tools, often paid, to create and print albums. What if we could create albums and watch them on our computers, phones, TVs, etc.? We could enjoy them with our friends and family. This is simple, free-forever software for that. For those aspiring to be the next Ansel Adams or Anne Leibovitz, there is plenty of content and software on the internet. But this is for the majority who just want to enjoy the moments of life. 
 Lay out your photos like a printed album, add headings, stories and camera details, choose how pages turn, add music, then share the album as a video, an interactive book, a website embed or print.
 
 It has the same look and workflow as Frameloft, so the two can later be joined: select photos in Frameloft → open them as an album here.
