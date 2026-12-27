@@ -54,6 +54,7 @@
       if (album.photos.length + added.length >= FL.model.LIMITS.photos) { skipped.push(file.name + " (album is full)"); continue; }
       if (!file.type.startsWith("image/") && !/\.(jpe?g|png|webp|heic|heif|avif)$/i.test(file.name)) { skipped.push(file.name); continue; }
       if (file.size > MAX_FILE) { skipped.push(file.name + " (too large)"); continue; }
+      const id = FL.uid();
       try {
         const info = await FL.exif.readFileExif(file);
         const bmp = await decode(file);
@@ -70,12 +71,13 @@
         tctx.imageSmoothingQuality = "high";
         tctx.drawImage(c, 0, 0, tw, th);
         const thumb = await FL.canvasToBlob(t, "image/jpeg", 0.82);
-        const id = FL.uid();
         await FL.store.putBlob(album.id, "photo", id, work);
         await FL.store.putBlob(album.id, "thumb", id, thumb);
         delete info.orientation; // already applied
         added.push({ id, name: FL.str(file.name.replace(/\.[^.]+$/, ""), 120), w, h, info, edits: FL.model.defaultEdits() });
       } catch (e) {
+        // Don't leave half a photo behind (for example when the disk is full).
+        for (const kind of ["photo", "thumb"]) await FL.store.deleteBlob(album.id, kind, id).catch(() => null);
         skipped.push(file.name + (/heic|heif/i.test(file.name) ? " (HEIC is not supported here; export it as JPEG first)" : ""));
       }
     }

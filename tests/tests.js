@@ -288,6 +288,144 @@
     }
   });
 
+  /* ---------- Album files: size, sharing bytes, failed imports ---------- */
+  await test("ZIP: reader rejects items that share the same bytes", async () => {
+    const data = new Uint8Array(1000).fill(7);
+    const good = new Uint8Array(await FL.zip.writeZip([{ name: "photos/a.jpg", data }, { name: "photos/b.jpg", data }]).arrayBuffer());
+    eq((await FL.zip.readZip(new Blob([good]))).size, 2);
+    const dv = new DataView(good.buffer);
+    let last = 0;
+    for (let i = 0; i < good.length - 4; i++) if (dv.getUint32(i, true) === 0x02014b50) last = i;
+    dv.setUint32(last + 42, 0, true); // the second name now points at the first photo
+    await throwsAsync(() => FL.zip.readZip(new Blob([good])), "shared bytes accepted");
+  });
+  /** Pretend to be the desktop app with one picked file. Reads come from `blob`. */
+  async function withPicked(path, size, blob, fn) {
+    const calls = { chunks: 0, whole: 0, closed: 0 };
+    const had = Object.getOwnPropertyDescriptor(window, "__TAURI__");
+    window.__TAURI__ = { dialog: { open: async () => path }, fs: {
+      stat: async () => ({ isFile: true, isSymlink: false, size }),
+      readFile: async () => { calls.whole++; return new Uint8Array(await blob.arrayBuffer()); },
+      open: async () => { let at = 0; return {
+        read: async (buf) => { const b = new Uint8Array(await blob.slice(at, at + Math.min(buf.length, 5e6)).arrayBuffer()); buf.set(b); at += b.length; calls.chunks++; return b.length || null; },
+        close: async () => { calls.closed++; } }; },
+    } };
+    try { return await fn(calls); } finally { if (had) Object.defineProperty(window, "__TAURI__", had); else delete window.__TAURI__; }
+  }
+  await test("Open: large album files are read in pieces and arrive complete", async () => {
+    const bytes = new Uint8Array(40e6);
+    for (let i = 0; i < bytes.length; i += 997) bytes[i] = i % 251;
+    const blob = new Blob([bytes]);
+    await withPicked("/x/Big.flalbum", blob.size, blob, async (calls) => {
+      const [f] = await FL.pickFiles(".flalbum", false);
+      eq([f.size, f.name, calls.whole, calls.closed], [blob.size, "Big.flalbum", 0, 1]);
+      eq(FL.zip.crc32(new Uint8Array(await f.arrayBuffer())), FL.zip.crc32(bytes));
+    });
+  });
+  await test("Open: album files up to the backup limit are accepted; other files keep the 512 MB limit", async () => {
+    const tiny = new Blob([new Uint8Array(3)]);
+    const tried = (path, size) => withPicked(path, size, tiny, async (calls) => { await FL.pickFiles(".flalbum,.jpg", false); return calls.chunks > 0; });
+    ok(await tried("/x/a.flalbum", 600 * 1024 * 1024), "600 MB album refused");
+    ok(await tried("/x/a.flalbum", FL.zip.MAX_TOTAL), "4 GB album refused");
+    ok(!(await tried("/x/a.flalbum", FL.zip.MAX_TOTAL + 1)), "over 4 GB accepted");
+    ok(!(await tried("/x/a.jpg", 600 * 1024 * 1024)), "600 MB photo accepted");
+  });
+  const blobKeys = async () => { // every stored photo, thumbnail and track
+    await FL.store.listAlbums();
+    return new Promise((res, rej) => {
+      const r = indexedDB.open("frameloft-digital-albums");
+      r.onerror = () => rej(r.error);
+      r.onsuccess = () => { const q = r.result.transaction("blobs").objectStore("blobs").getAllKeys(); q.onsuccess = () => { r.result.close(); res(q.result); }; };
+    });
+  };
+  async function albumFile() {
+    const a = M.newAlbum({ title: "Import test" });
+    const id1 = "00000000000000b1", id2 = "00000000000000b2", track = "00000000000000b3";
+    for (const id of [id1, id2]) a.photos.push({ id, name: id, w: 1, h: 1, info: {}, edits: M.defaultEdits() });
+    a.music = { ...a.music, mode: "embed", trackId: track };
+    const jpg = new Uint8Array(await photo.arrayBuffer());
+    const items = [["photos/" + id1 + ".jpg", jpg], ["thumbs/" + id1 + ".jpg", jpg], ["photos/" + id2 + ".jpg", jpg], ["thumbs/" + id2 + ".jpg", jpg], ["music/" + track + ".bin", new Uint8Array(9)]];
+    return FL.zip.writeZip([{ name: "album.json", data: enc.encode(JSON.stringify(a)) }, ...items.map(([name, data]) => ({ name, data }))]);
+  }
+  await test("Import: a failure at any point leaves no album and no stored photos", async () => {
+    const file = await albumFile();
+    const before = (await blobKeys()).length, albums = (await FL.store.listAlbums()).length;
+    const { putBlob, saveAlbum } = FL.store;
+    try {
+      for (let failAt = 1; failAt <= 6; failAt++) { // five stored items, then the album itself
+        let n = 0;
+        const failing = (real) => (...a) => (++n === failAt ? Promise.reject(new Error("disk full")) : real(...a));
+        FL.store.putBlob = failing(putBlob); FL.store.saveAlbum = failing(saveAlbum);
+        await throwsAsync(() => FL.exporter.importProject(file, ""), "failure " + failAt + " not reported");
+        eq(n, failAt);
+        eq([(await blobKeys()).length, (await FL.store.listAlbums()).length], [before, albums], "after failure " + failAt);
+      }
+    } finally { FL.store.putBlob = putBlob; FL.store.saveAlbum = saveAlbum; }
+    const id = await FL.exporter.importProject(file, "");
+    eq((await blobKeys()).length, before + 5);
+    eq((await FL.store.loadAlbum(id)).photos.length, 2);
+    // In WebKit (Mac, iPhone, Linux app) pieces of the album file came back as the wrong bytes.
+    for (const kind of ["photo", "thumb"]) {
+      const stored = new Uint8Array(await (await FL.store.getBlob(id, kind, "00000000000000b2")).arrayBuffer());
+      eq([stored.length, FL.zip.crc32(stored)], [photo.size, FL.zip.crc32(new Uint8Array(bytes))], "stored " + kind);
+    }
+    await FL.store.cleanUpImports(Date.now() + 1e9);
+    eq((await blobKeys()).length, before + 5, "clean-up touched a finished import");
+    await FL.store.deleteAlbum(id);
+  });
+  await test("Import: one cut off by closing the app is removed at a later start, but not while it may still run", async () => {
+    const id = FL.uid(), old = localStorage.getItem("fl-imports");
+    const before = (await blobKeys()).length;
+    await FL.store.putBlob(id, "photo", A1, new Blob(["x"]));
+    localStorage.setItem("fl-imports", JSON.stringify({ [id]: Date.now(), "../x": 1 }));
+    await FL.store.cleanUpImports();
+    eq((await blobKeys()).length, before + 1, "removed too early");
+    await FL.store.cleanUpImports(Date.now() + 2 * 60 * 60 * 1000);
+    eq((await blobKeys()).length, before);
+    eq(localStorage.getItem("fl-imports"), "{}");
+    if (old) localStorage.setItem("fl-imports", old);
+  });
+
+  /* ---------- Hidden details in music ---------- */
+  const SECRET = FLAudioFixtures.SECRET;
+  const text = async (blob) => new TextDecoder("latin1").decode(await blob.arrayBuffer());
+  for (const [name, { blob, sound, type }] of Object.entries(FLAudioFixtures.files())) {
+    await test("Music: " + name + " keeps its sound and loses its hidden details", async () => {
+      ok((await text(blob)).includes(SECRET), "fixture has no secret");
+      const out = await FL.audioTags.clean(blob);
+      ok(out, "could not be cleaned"); eq(out.type, type);
+      const s = await text(out);
+      ok(!s.includes(SECRET), "secret still there"); ok(s.includes(sound), "sound changed");
+    });
+  }
+  await test("Music: damaged and unknown files are never passed off as clean, and never hang", async () => {
+    eq(await FL.audioTags.clean(new Blob([SECRET.repeat(50)])), null);
+    eq(await FL.audioTags.clean(new Blob([])), null);
+    for (const { blob } of Object.values(FLAudioFixtures.files())) {
+      const b = new Uint8Array(await blob.arrayBuffer());
+      for (let i = 0; i < 60; i++) {
+        const c = b.slice(0, 1 + Math.floor(Math.random() * b.length));
+        for (let k = 0; k < 3; k++) c[Math.floor(Math.random() * c.length)] = Math.floor(Math.random() * 256);
+        await FL.audioTags.clean(new Blob([c]));
+      }
+    }
+  });
+  await test("Export: an interactive album holds the cleaned music, never the original", async () => {
+    const a = M.newAlbum({ title: "Music export" }), wav = FLAudioFixtures.files().WAV.blob;
+    const hadApp = FL.app, hadRt = FL.rt;
+    a.music = { ...a.music, mode: "embed", trackId: A1, acknowledged: true };
+    FL.app = { album: a }; FL.rt = RT;
+    const music = async (opts) => { const m = (await (await FL.exporter.buildHtml(opts)).text()).match(/data:audio\/[a-z]+;base64,([A-Za-z0-9+/=]+)/); return atob(m[1]); };
+    try {
+      await FL.store.putBlob(a.id, "music", A1, wav);
+      const s = await music({});
+      ok(s.startsWith("RIFF") && !s.includes(SECRET));
+      await FL.store.putBlob(a.id, "music", A1, new Blob([SECRET], { type: "audio/mpeg" }));
+      await throwsAsync(() => FL.exporter.buildHtml({}), "uncleanable music exported silently");
+      ok((await music({ keepMusicTags: true })).includes(SECRET), "agreed export");
+    } finally { FL.app = hadApp; FL.rt = hadRt; await FL.store.deleteAlbum(a.id); }
+  });
+
   /* ---------- Report ---------- */
   const failed = results.filter((r) => !r[1]);
   const head = document.createElement("h1");

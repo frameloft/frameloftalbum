@@ -316,6 +316,7 @@
     try { last = localStorage.getItem("fl-last"); } catch (_) { /* ignore */ }
     if (FL.menu) FL.menu.install();
     if (FL.backup) FL.backup.start();
+    FL.store.cleanUpImports().catch(() => null); // tried again at the next start
     if (last && FL.isId(last)) openAlbum(last).then((ok) => { if (!ok) showLibrary(); }); else showLibrary();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();

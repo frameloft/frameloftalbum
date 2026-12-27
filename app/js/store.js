@@ -105,6 +105,47 @@
   const getBlob = (albumId, kind, id) => tx("blobs", "readonly", (s) => s.get(key(albumId, kind, id)));
   const deleteBlob = (albumId, kind, id) => tx("blobs", "readwrite", (s) => s.delete(key(albumId, kind, id)));
 
+  /* ---------- Opening album files ----------
+   * An opened file's photos are stored before its album record, so an interrupted one
+   * leaves photos that no album lists. Each import is noted here until it has finished. */
+  const IMPORTS_KEY = "fl-imports";
+  const ABANDONED_MS = 60 * 60 * 1000; // an import in another window may still be running
+  function readImports() {
+    const out = Object.create(null);
+    try {
+      const v = JSON.parse(localStorage.getItem(IMPORTS_KEY) || "{}");
+      if (v && typeof v === "object") for (const [id, t] of Object.entries(v)) if (FL.isId(id) && Number.isFinite(t)) out[id] = t;
+    } catch (_) { /* none */ }
+    return out;
+  }
+  function noteImport(id, time) {
+    const all = readImports();
+    if (time) all[id] = time; else delete all[id];
+    try { localStorage.setItem(IMPORTS_KEY, JSON.stringify(all)); } catch (_) { /* private mode */ }
+  }
+  /** Run an import into album `id`. If it fails, everything it stored is removed again. */
+  async function importing(id, fn) {
+    noteImport(id, Date.now());
+    try {
+      const result = await fn();
+      noteImport(id, 0);
+      return result;
+    } catch (e) {
+      // If this fails too, the note stays and the next start tries again.
+      try { await deleteAlbum(id); noteImport(id, 0); } catch (_) { /* see above */ }
+      throw e;
+    }
+  }
+  /** At start: remove what an import left behind when the app closed in the middle of it. */
+  async function cleanUpImports(now = Date.now()) {
+    const all = readImports();
+    for (const id of Object.keys(all)) {
+      if (now - all[id] < ABANDONED_MS) continue;
+      if (!(await tx("albums", "readonly", (s) => s.get(id)))) await deleteAlbum(id);
+      noteImport(id, 0);
+    }
+  }
+
   async function estimate() {
     try { return navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null; } catch (_) { return null; }
   }
@@ -112,5 +153,5 @@
     try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (_) { /* optional */ }
   }
 
-  FL.store = { listAlbums, loadAlbum, saveAlbum, updateAlbum, deleteAlbum, listProjects, saveProject, deleteProject, putBlob, getBlob, deleteBlob, estimate, persist };
+  FL.store = { listAlbums, loadAlbum, saveAlbum, updateAlbum, deleteAlbum, listProjects, saveProject, deleteProject, putBlob, getBlob, deleteBlob, importing, cleanUpImports, estimate, persist };
 })(window.FL);
