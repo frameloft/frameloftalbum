@@ -23,6 +23,7 @@
   const NAME_RE = /^[a-z0-9][a-z0-9._-]{0,80}(\/[a-z0-9][a-z0-9._-]{0,80})?$/i;
   const MAX_ENTRIES = 5000;
   const MAX_TOTAL = 4 * 1024 * 1024 * 1024; // 4 GB, the limit of classic ZIP
+  const MAX_DIRECTORY = 4 * 1024 * 1024; // far more than MAX_ENTRIES names need
 
   /** entries: [{name, data: Uint8Array}] → Blob */
   function writeZip(entries) {
@@ -61,6 +62,8 @@
     }
     let csize = 0;
     for (const p of central) csize += p.byteLength;
+    // Never write a file that readZip would refuse to open again.
+    if (offset + csize + 22 > MAX_TOTAL) throw new Error("Album is too large to save as one file.");
     const end = new DataView(new ArrayBuffer(22));
     end.setUint32(0, 0x06054b50, true);
     end.setUint16(8, entries.length, true);
@@ -83,10 +86,11 @@
     const count = tail.getUint16(eocd + 10, true);
     const cdSize = tail.getUint32(eocd + 12, true);
     const cdOffset = tail.getUint32(eocd + 16, true);
-    if (count > MAX_ENTRIES || cdOffset + cdSize > blob.size) throw new Error("Album file is damaged.");
+    if (count > MAX_ENTRIES || cdSize > MAX_DIRECTORY || cdOffset + cdSize > blob.size) throw new Error("Album file is damaged.");
     const cd = new DataView(await blob.slice(cdOffset, cdOffset + cdSize).arrayBuffer());
     const dec = new TextDecoder("utf-8", { fatal: true });
     const out = new Map();
+    const ranges = [];
     let p = 0;
     for (let i = 0; i < count; i++) {
       if (p + 46 > cd.byteLength || cd.getUint32(p, true) !== 0x02014b50) throw new Error("Album file is damaged.");
@@ -104,11 +108,16 @@
       const lh = new DataView(await blob.slice(lho, lho + 30).arrayBuffer());
       if (lh.byteLength < 30 || lh.getUint32(0, true) !== 0x04034b50) throw new Error("Album file is damaged.");
       const start = lho + 30 + lh.getUint16(26, true) + lh.getUint16(28, true);
-      if (start + size > blob.size) throw new Error("Album file is damaged.");
+      if (start + size > cdOffset) throw new Error("Album file is damaged.");
+      ranges.push([lho, start + size]);
       out.set(name, blob.slice(start, start + size));
     }
+    // Every item must have its own bytes. Otherwise a tiny file could list one photo
+    // thousands of times and fill the disk when it is opened.
+    ranges.sort((a, b) => a[0] - b[0]);
+    for (let i = 1; i < ranges.length; i++) if (ranges[i][0] < ranges[i - 1][1]) throw new Error("Album file is damaged.");
     return out;
   }
 
-  FL.zip = { writeZip, readZip, crc32 };
+  FL.zip = { writeZip, readZip, crc32, MAX_TOTAL };
 })(window.FL);

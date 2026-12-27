@@ -29,4 +29,6 @@ To try it without packaging: `npm run dev`.
 
 ## Signing
 
-Unsigned apps show a warning the first time (macOS: right-click → Open; Windows: More info → Run anyway). To sign, follow Tauri's guides for Apple notarisation and Windows code signing. Never commit signing keys.
+The Mac app gets an ad-hoc signature (`signingIdentity: "-"`), which is free and needs no Apple account. Without it, macOS reports a downloaded copy as “damaged”. `tools/check-macos-app.sh <file.dmg>` checks it, and GitHub runs that check on every Mac build.
+
+People still see a warning the first time (macOS: open it once, then System Settings → Privacy & Security → Open Anyway; Windows: More info → Run anyway). To remove the warning, follow Tauri's guides for Apple notarisation and Windows code signing. Never commit signing keys.

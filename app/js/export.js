@@ -1,6 +1,7 @@
 /* Exports: video (MP4 / MOV / WebM), interactive album (one HTML file), website
  * embed, print / PDF, page images, and the .flalbum project file.
  * Exported photos are re-encoded pixels only: no GPS, no file names, no metadata.
+ * Music in shared albums is cleaned of its hidden tags first (audiotags.js).
  */
 "use strict";
 (function (FL) {
@@ -200,7 +201,7 @@
       const pages = [];
       for (const b of jpgs) pages.push(await FL.blobToDataURL(b));
       let music = null;
-      const track = await FL.music.trackBlob();
+      const track = await FL.music.trackToShare(opts.keepMusicTags === true);
       if (track) music = { url: await FL.blobToDataURL(track), volume: a.music.volume, fadeIn: a.music.fadeIn, fadeOut: a.music.fadeOut, loop: a.music.loop };
       const data = {
         title: a.title, display: a.display, aspect: M.aspectRatio(a), colors: { stage: a.stage, paper: a.paper },
@@ -226,8 +227,10 @@
 
   async function exportHtml(opts) {
     if (!(await FL.music.checkBeforeExport(opts.embed ? "embed" : "html"))) return;
+    const tags = await FL.music.checkTags();
+    if (!tags) return;
     let blob;
-    try { blob = await buildHtml(opts); } catch (e) { if (!(e && e.message === "cancelled")) toast("Export failed: " + (e && e.message ? e.message : "unknown error"), "error", 6000); return; }
+    try { blob = await buildHtml({ ...opts, keepMusicTags: tags === "keep" }); } catch (e) { if (!(e && e.message === "cancelled")) toast("Export failed: " + (e && e.message ? e.message : "unknown error"), "error", 6000); return; }
     const name = fileBase();
     if (!(await FL.saveBlob(blob, name, "Web page", "html"))) return;
     toast("Interactive album saved (" + FL.formatBytes(blob.size) + ").", "success");
@@ -369,11 +372,18 @@
     if (!json || json.size > 20 * 1024 * 1024) throw new Error("This is not a Frameloft album file.");
     const album = M.sanitizeAlbum(JSON.parse(await json.text()));
     album.id = FL.uid();
+    await FL.store.importing(album.id, () => storeImport(album, files, project));
+    rememberFile(album.id, FL.pickedPath(file));
+    return album.id;
+  }
+  /** A copy with its own bytes. WebKit stores the whole album file for every piece cut from it. */
+  const ownBytes = async (b, type) => new Blob([await b.arrayBuffer()], { type });
+  async function storeImport(album, files, project) {
     const keep = [];
     for (const p of album.photos) {
       const b = files.get("photos/" + p.id + ".jpg");
       if (!b) continue;
-      const jpeg = new Blob([b], { type: "image/jpeg" });
+      const jpeg = await ownBytes(b, "image/jpeg");
       try { const bmp = await createImageBitmap(jpeg); p.w = bmp.width; p.h = bmp.height; bmp.close(); } catch (_) { continue; }
       await FL.store.putBlob(album.id, "photo", p.id, jpeg);
       let t = files.get("thumbs/" + p.id + ".jpg");
@@ -385,7 +395,7 @@
         bmp.close();
         t = await FL.canvasToBlob(c, "image/jpeg", 0.82);
       }
-      await FL.store.putBlob(album.id, "thumb", p.id, new Blob([t], { type: "image/jpeg" }));
+      await FL.store.putBlob(album.id, "thumb", p.id, await ownBytes(t, "image/jpeg"));
       keep.push(p);
     }
     const ids = new Set(keep.map((p) => p.id));
@@ -393,12 +403,10 @@
     for (const pg of album.pages) for (const s of pg.slots) if (!ids.has(s.photoId)) s.photoId = "";
     if (album.music.mode === "embed") {
       const m = files.get("music/" + album.music.trackId + ".bin");
-      if (m && m.size <= 80 * 1024 * 1024) await FL.store.putBlob(album.id, "music", album.music.trackId, new Blob([m], { type: "audio/mpeg" }));
+      if (m && m.size <= 80 * 1024 * 1024) await FL.store.putBlob(album.id, "music", album.music.trackId, await ownBytes(m, "audio/mpeg"));
       else { album.music.mode = "none"; album.music.trackId = ""; }
     }
     await FL.store.saveAlbum(album, null, project || "");
-    rememberFile(album.id, FL.pickedPath(file));
-    return album.id;
   }
 
   /* ---------- Export dialog ---------- */
@@ -442,7 +450,7 @@
       } else if (opts.kind === "images") {
         detail.append(select("Image size (long edge)", opts.imageSize, [["2000", "2000 px"], ["3000", "3000 px"], ["4800", "4800 px (large prints)"]], (v) => { opts.imageSize = v; }));
       } else {
-        detail.append(h("p", { class: "hint", text: "Saves photos, layout, text and music in one file. Opening it creates a copy of the album." }));
+        detail.append(h("p", { class: "hint", text: "Saves photos, layout, text and music in one file. Opening it creates a copy of the album. It is meant for you: it keeps photo names and the original music file with its details. To share an album, choose Interactive album or Video." }));
       }
     }
     fill();

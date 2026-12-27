@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.1 — 2026-12-27
+
+- **Large backups open again.** The desktop app refused album files over 512 MB, even though it saves and backs up albums of up to 4 GB. It now opens any album file it can write, reading large ones in pieces.
+- **Opened album files keep their photos.** In the Linux app, and possibly on Mac and iPhone, photos from an opened album file could come back blank, and each one took up as much disk space as the whole file. Each photo is now stored on its own.
+- **Private music details stay private.** Interactive albums and website embeds used to contain the original music file with its hidden tags (names, comments, cover pictures, and in some shops' files the buyer's details). These are now removed without changing the sound. If a file can't be cleaned, the app says so and asks first.
+- **Safer album files.** A crafted album file could list the same photo thousands of times and fill the disk; such files are now refused. If opening an album file fails or is interrupted, everything it had stored is removed.
+- **Mac downloads.** The Mac app now has an ad-hoc signature, so macOS no longer calls a download “damaged”, and the first-time instructions match current macOS (System Settings → Privacy & Security → Open Anyway).
+
 ## 1.3.0 — 2026-12-14
 
 - **Automatic backups** (desktop app). Choose a folder once (ideally on a cloud drive or an external disk) and every album that changes is saved there as a `.flalbum` file: when you leave an album, when the app starts and every 10 minutes while you work. Set it up from **Backups** in All projects or **File ▸ Automatic Backups…**; **File ▸ Back Up Changed Albums Now** runs one straight away. Restore an album by opening its backup.

@@ -182,5 +182,24 @@
     return b instanceof Blob ? b : null;
   }
 
-  FL.music = { panel, licenceDialog, checkBeforeExport, trackBlob, USES };
+  /**
+   * The music as it goes into a shared web album: the sound without the file's hidden
+   * details. keepTags is true only when the person agreed to it in checkTags().
+   */
+  async function trackToShare(keepTags) {
+    const b = await trackBlob();
+    if (!b || keepTags) return b;
+    const clean = await FL.audioTags.clean(b);
+    if (!clean) throw new Error("the music file's hidden details could not be removed");
+    return clean;
+  }
+  /** Before a web export: "clean", "keep" (can't be cleaned, but the person agreed) or "" to stop. */
+  async function checkTags() {
+    const b = await trackBlob();
+    if (!b || (await FL.audioTags.clean(b))) return "clean";
+    const go = await FL.confirmDialog("Hidden details in the music", "Music files can hold hidden details, such as names, comments or the buyer's email. They could not be removed from “" + app().album.music.trackName + "”, so anyone who gets this album could read them. To avoid this, cancel and use an MP3 or WAV version of the song.", "Include anyway", "danger");
+    return go ? "keep" : "";
+  }
+
+  FL.music = { panel, licenceDialog, checkBeforeExport, trackBlob, trackToShare, checkTags, USES };
 })(window.FL);
