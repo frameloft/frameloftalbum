@@ -1,6 +1,6 @@
 # Frameloft Digital Albums
 
-Digital album for displaying your cherished snaps. Version 1.3.0
+Digital album for displaying your cherished snaps. Version 1.3.1
 
 The vast majority of us take photos on our phones or cameras to cherish the moments we share with our loved ones and friends, the places we visit, and the events we attend. These photos are a treasure trove, and most often they sit on our hard drives, in Google Photos, or on our computers. Google Photos, iOS, and similar platforms create moments, and there are software tools, often paid, to create and print albums. What if we could create albums and watch them on our computers, phones, TVs, etc.? We could enjoy them with our friends and family. This is simple, free-forever software for that. For those aspiring to be the next Ansel Adams or Anne Leibovitz, there is plenty of content and software on the internet. But this is for the majority who just want to enjoy the moments of life. 
 Lay out your photos like a printed album, add headings, stories and camera details, choose how pages turn, add music, then share the album as a video, an interactive book, a website embed or print.
@@ -62,7 +62,7 @@ Installers for every desktop are on the [Releases](../../releases) page:
 
 `SHA256SUMS.txt` lists each file's checksum. The installers are not yet signed, so the first time you open the app:
 
-- **macOS:** right-click the app in Applications, choose **Open**, then **Open** again.
+- **macOS:** open the app once and close the message that it can't be verified. Then go to **System Settings → Privacy & Security**, scroll down, and choose **Open Anyway** next to Frameloft Digital Albums. You only do this once. (Version 1.3.0 and earlier may be reported as “damaged”; download the latest version instead.)
 - **Windows:** if SmartScreen appears, choose **More info** → **Run anyway**.
 
 GitHub builds them (`.github/workflows/build.yml`): every change is security-audited and test-built, and pushing a version tag such as `v1.1.0` publishes a release.

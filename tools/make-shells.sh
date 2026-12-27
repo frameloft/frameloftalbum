@@ -6,6 +6,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CSP="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob: data:; connect-src 'self' blob: data: ipc: http://ipc.localhost; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'"
 
+# signingIdentity "-" is an ad-hoc signature of the whole app: free, no Apple account. Without
+# it macOS calls a downloaded copy "damaged". APPLE_SIGNING_IDENTITY overrides it when set.
 make_shell() {
   local plat="$1" targets="$2" desc="$3" schema="$4" platforms="$5" extra_scripts="$6" open_perms="${7:-}"
   local dir="$ROOT/$plat"
@@ -19,7 +21,7 @@ make_shell() {
   cat > "$tauri/Cargo.toml" <<EOF
 [package]
 name = "frameloft-digital-albums"
-version = "1.3.0"
+version = "1.3.1"
 description = "Frameloft Digital Albums ($desc)"
 authors = ["Frameloft contributors"]
 license = "MIT"
@@ -116,7 +118,7 @@ EOF
 {
   "\$schema": "https://schema.tauri.app/config/2",
   "productName": "Frameloft Digital Albums",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "identifier": "app.frameloft.albums",
   "build": {
     "frontendDist": "../../app"
@@ -148,7 +150,7 @@ EOF
     "longDescription": "Lay out photos like a printed album, add headings, stories and camera details, choose transitions such as a real page turn, add music, and export to video, an interactive album, a website embed or print.",
     "copyright": "© Frameloft contributors, MIT licence",
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico", "icons/icon.png"],
-    "macOS": { "minimumSystemVersion": "11.0" },
+    "macOS": { "minimumSystemVersion": "11.0", "signingIdentity": "-" },
     "iOS": { "minimumSystemVersion": "15.0" }
   }
 }
@@ -157,7 +159,7 @@ EOF
   cat > "$dir/package.json" <<EOF
 {
   "name": "frameloft-digital-albums-$plat",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "private": true,
   "description": "Build scripts for Frameloft Digital Albums ($desc). The app itself has no npm dependencies.",
   "scripts": {
@@ -188,7 +190,8 @@ EOF
 
 # Desktop only: the native Open dialog (multi-select) and reading the files picked in it.
 # The dialog plugin adds exactly those files to the fs scope; nothing else is readable.
-OPEN_PERMS=$',\n    "dialog:allow-open",\n    "fs:allow-read-file",\n    "fs:allow-stat"'
+# allow-open and allow-read let large album files be read in pieces (same scope).
+OPEN_PERMS=$',\n    "dialog:allow-open",\n    "fs:allow-read-file",\n    "fs:allow-stat",\n    "fs:allow-open",\n    "fs:allow-read"'
 IOS_SCRIPTS=$',\n    "ios:init": "tauri ios init",\n    "ios:dev": "tauri ios dev",\n    "ios:build": "tauri ios build"'
 make_shell desktop '["app", "dmg", "nsis", "msi"]' "macOS and Windows" desktop-schema.json '"macOS", "windows"' "" "$OPEN_PERMS"
 make_shell linux '["deb", "rpm"]' "Linux" desktop-schema.json '"linux"' "" "$OPEN_PERMS"

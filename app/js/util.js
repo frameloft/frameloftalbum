@@ -239,8 +239,28 @@ window.FL = window.FL || {};
     mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", wav: "audio/wav", ogg: "audio/ogg", oga: "audio/ogg", flac: "audio/flac", opus: "audio/ogg",
     flalbum: "application/zip", zip: "application/zip",
   });
-  const MAX_PICKED = 512 * 1024 * 1024;
+  const MAX_PICKED = 512 * 1024 * 1024; // photos and music
+  /** Album files may be as large as the ones the app itself saves and backs up. */
+  const maxPicked = (ext) => (ext === "flalbum" || ext === "zip" ? FL.zip.MAX_TOTAL : MAX_PICKED);
+  const READ_CHUNK = 16 * 1024 * 1024;
   const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  /** Read a picked file's bytes as Blob parts, in pieces when it is large. */
+  async function readParts(t, path, size) {
+    if (size <= READ_CHUNK || !t.fs.open) return [await t.fs.readFile(path)];
+    const parts = [];
+    const file = await t.fs.open(path, { read: true });
+    try {
+      let got = 0;
+      while (got < size) {
+        const buf = new Uint8Array(Math.min(READ_CHUNK, size - got));
+        const n = await file.read(buf);
+        if (!n) throw new Error("The file ended early.");
+        parts.push(new Blob([n === buf.length ? buf : buf.subarray(0, n)]));
+        got += n;
+      }
+    } finally { await file.close(); }
+    return parts;
+  }
   /** Turn paths the person picked in the native Open dialog into File objects. */
   async function readPicked(t, paths, onSkip) {
     const files = [];
@@ -251,9 +271,8 @@ window.FL = window.FL || {};
       try {
         const info = await t.fs.stat(p);
         if (!info || !info.isFile || info.isSymlink) { onSkip(name); continue; }
-        if (info.size > MAX_PICKED) { onSkip(name + " (too large)"); continue; }
-        const bytes = await t.fs.readFile(p);
-        const file = new File([bytes], name, { type: MIME_BY_EXT[ext] || "" });
+        if (info.size > maxPicked(ext)) { onSkip(name + " (too large)"); continue; }
+        const file = new File(await readParts(t, p, info.size), name, { type: MIME_BY_EXT[ext] || "" });
         pickedPaths.set(file, p);
         files.push(file);
       } catch (e) {
