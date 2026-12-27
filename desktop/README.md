@@ -18,12 +18,10 @@ npm run icons        # makes icon.icns (macOS) and icon.ico (Windows)
 npm run build
 ```
 
-Installers appear in `desktop/src-tauri/target/release/bundle/` (or under `$CARGO_TARGET_DIR/release/bundle/` if you set it; on this Mac builds use `~/Library/Caches/FrameloftDigitalAlbums/target` so the multi-GB build files stay out of iCloud):
+Installers appear in `desktop/src-tauri/target/release/bundle/` (or under `$CARGO_TARGET_DIR/release/bundle/` if you set it, for example to keep the multi-GB build files out of a synced folder):
 
 - macOS: `dmg/Frameloft Digital Albums_<version>_aarch64.dmg` and the `.app`
 - Windows: `nsis/…-setup.exe` and `msi/….msi`
-
-Copy finished installers to `../../Installers/<system>/` (next to this project, in the `Digital album` folder), which is where people look for them.
 
 Build each on its own system (macOS on a Mac, Windows on a PC). For Apple Silicon and Intel Macs in one build: `npm run tauri build -- --target universal-apple-darwin` (after `rustup target add x86_64-apple-darwin`).
 

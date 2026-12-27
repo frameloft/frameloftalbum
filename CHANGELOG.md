@@ -10,7 +10,7 @@
 
 ## 1.3.0 — 2026-12-14
 
-- **Automatic backups** (desktop app). Choose a folder once (ideally in iCloud Drive, Dropbox, OneDrive or on an external disk) and every album that changes is saved there as a `.flalbum` file: when you leave an album, when the app starts and every 10 minutes while you work. Set it up from **Backups** in All projects or **File ▸ Automatic Backups…**; **File ▸ Back Up Changed Albums Now** runs one straight away. Restore an album by opening its backup.
+- **Automatic backups** (desktop app). Choose a folder once (ideally on a cloud drive or an external disk) and every album that changes is saved there as a `.flalbum` file: when you leave an album, when the app starts and every 10 minutes while you work. Set it up from **Backups** in All projects or **File ▸ Automatic Backups…**; **File ▸ Back Up Changed Albums Now** runs one straight away. Restore an album by opening its backup.
 - The desktop shell gains four small commands for this (see SECURITY.md). They can only write plain `.flalbum` files into the chosen folder, by way of a temporary file, and never follow links.
 - Four new Rust tests and two new app tests (34 in all). GitHub now runs the Rust tests on every build.
 

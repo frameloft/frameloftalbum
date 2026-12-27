@@ -1,7 +1,7 @@
 /* Automatic backups (desktop app).
  * Albums live in this app's private storage. With backups on, every album that changed
- * is also written as a .flalbum file into one folder the person chose (iCloud Drive,
- * Dropbox, an external disk…). The desktop shell does the writing and accepts only a
+ * is also written as a .flalbum file into one folder the person chose (a cloud drive,
+ * an external disk…). The desktop shell does the writing and accepts only a
  * plain file name inside that folder (src-tauri/src/backup.rs). To restore an album,
  * open its backup with File ▸ Open Album File.
  */
@@ -111,7 +111,7 @@
         h("p", { class: "faint", text: (lastRun ? "Last checked " + new Date(lastRun).toLocaleTimeString() + ". " : "") + (lastError ? "Last problem: " + lastError : "Backups run when you leave an album, when the app starts and every 10 minutes while you work.") }),
         h("p", { class: "faint", text: "To restore an album, use File ▸ Open Album File and pick its backup. Backups of deleted or renamed albums stay in the folder until you remove them." })]
       : [h("p", {}, "Albums are kept inside this app on this computer. If the app is reset or the computer is lost, they are lost too."),
-        h("p", {}, "Choose a folder, ideally in iCloud Drive, Dropbox, OneDrive or on an external disk, and every album will be saved there automatically as an album file you can open on any device.")];
+        h("p", {}, "Choose a folder, ideally on a cloud drive or an external disk, and every album will be saved there automatically as an album file you can open on any device.")];
     const buttons = folder
       ? [{ label: "Turn off", value: "off" }, { label: "Change folder…", value: "choose" }, { label: "Back up all now", value: "now", kind: "primary" }]
       : [{ label: "Not now", value: false }, { label: "Choose folder…", value: "choose", kind: "primary" }];
